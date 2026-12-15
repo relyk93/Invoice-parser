@@ -27,6 +27,14 @@
 - [ ] Custom extraction fields
 - [ ] Team accounts / seat billing
 
+## App Store readiness
+- [x] In-app account deletion (cancels billing, removes all data)
+- [x] Privacy policy and terms pages
+- [x] "Take a photo" camera capture, installable web app manifest
+- [ ] Decide billing model for iOS (Apple In-App Purchase vs. web checkout)
+- [ ] Native iOS shell (Capacitor) with camera + share sheet
+- [ ] App Store listing, screenshots, privacy labels
+
 ## Not planned
 - Public REST API (not what these users need)
 - Referral program

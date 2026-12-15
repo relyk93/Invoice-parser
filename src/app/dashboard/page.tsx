@@ -10,6 +10,7 @@ import ParsePanel from "@/components/ParsePanel";
 import ResultTable from "@/components/ResultTable";
 import WebhookSettings from "@/components/WebhookSettings";
 import EmailSettings from "@/components/EmailSettings";
+import DeleteAccount from "@/components/DeleteAccount";
 import type { ParseResult, Subscription } from "@/types";
 
 const PAGE_SIZE = 50;
@@ -346,6 +347,15 @@ function Dashboard() {
             )}
           </main>
         </div>
+
+        <details style={{ ...card, padding: "16px 24px" }}>
+          <summary style={{ cursor: "pointer", fontWeight: 800, fontSize: "1.05rem", color: "#b91c1c" }}>Delete account</summary>
+          <div style={{ marginTop: 14 }}><DeleteAccount /></div>
+        </details>
+
+        <p style={{ textAlign: "center", fontSize: 12, color: "var(--muted)", margin: "4px 0 0" }}>
+          <Link href="/privacy" style={{ color: "var(--muted)" }}>Privacy</Link> · <Link href="/terms" style={{ color: "var(--muted)" }}>Terms</Link>
+        </p>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { useDropzone } from "react-dropzone";
 import { MAX_RAW_IMAGE_BYTES, MAX_UPLOAD_BYTES } from "@/lib/compressImage";
 
@@ -18,6 +18,7 @@ const ACCEPTED = {
 };
 
 export default function UploadZone({ onFile, loading, disabled }: Props) {
+  const cameraRef = useRef<HTMLInputElement>(null);
   const onDrop = useCallback((accepted: File[]) => { if (accepted[0]) onFile(accepted[0]); }, [onFile]);
 
   const { getRootProps, getInputProps, isDragActive, fileRejections } = useDropzone({
@@ -86,6 +87,21 @@ export default function UploadZone({ onFile, loading, disabled }: Props) {
             style={{ padding: "10px 28px", borderRadius: 999, fontWeight: 700, fontSize: 14, color: "#fff", background: "var(--accent)", border: "none", cursor: "pointer", boxShadow: "var(--btn-shadow)" }}
           >
             Browse files
+          </button>
+
+          {/* Opens the phone camera directly (falls back to the photo picker on desktop). */}
+          <input
+            ref={cameraRef} type="file" accept="image/*" capture="environment" hidden
+            onClick={(e) => e.stopPropagation()}
+            onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onFile(f); }}
+          />
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={(e) => { e.stopPropagation(); cameraRef.current?.click(); }}
+            style={{ padding: "10px 28px", borderRadius: 999, fontWeight: 700, fontSize: 14, color: "var(--text)", background: "var(--surface)", border: "1.5px solid var(--border)", cursor: "pointer" }}
+          >
+            📷 Take a photo
           </button>
         </div>
       )}

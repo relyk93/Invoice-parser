@@ -164,7 +164,7 @@ export default function Home() {
 
       {/* Footer */}
       <footer style={{ borderTop: "1px solid var(--border)", padding: "28px 1.25rem", textAlign: "center", fontSize: 13, color: "var(--muted)" }}>
-        © {new Date().getFullYear()} InvoiceAI — Powered by Claude AI
+        © {new Date().getFullYear()} InvoiceAI — Powered by Claude AI · <Link href="/privacy" style={{ color: "var(--muted)" }}>Privacy</Link> · <Link href="/terms" style={{ color: "var(--muted)" }}>Terms</Link>
       </footer>
     </div>
   );
