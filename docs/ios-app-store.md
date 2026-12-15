@@ -21,6 +21,18 @@ npm run ios:sync
 npm run ios:open        # opens Xcode: set Team + signing, run on a device, then Archive -> App Store Connect
 ```
 
+## One-command release (after the one-time setup)
+```bash
+cp .env.ios.example .env.ios      # fill in once: Team ID, API key id/issuer/path, production URL
+brew install fastlane
+./scripts/ios-preflight.sh        # tells you exactly what's missing
+fastlane beta                     # syncs, builds, signs (automatic, via the API key) and uploads to TestFlight
+```
+The build then shows up in App Store Connect → TestFlight after Apple processes it (about 10–30 min).
+Submitting for App Review (screenshots, privacy answers, "Submit") stays a manual step in App Store Connect.
+The App Store Connect API key (`.p8`) must live outside the repo (e.g. `~/.appstoreconnect/private_keys/`).
+`ITSAppUsesNonExemptEncryption` is set to false (the app only uses standard HTTPS), so TestFlight won't ask each build.
+
 ## Review checklist (Apple rules this app is built around)
 - IAP only inside the app (no Stripe links/mentions on iOS); Restore Purchases button present.
 - Prices shown come from the App Store, not hard-coded.
@@ -32,5 +44,5 @@ npm run ios:open        # opens Xcode: set Team + signing, run on a device, then
   consider a share-sheet extension and push notifications before submitting.
 
 ## Known gaps
-- Not built or run on a device in this repo's CI: Xcode wasn't available when this was written.
+- The fastlane lane and the iOS project have never been run: Xcode wasn't installed when they were written. Expect small fixes on the first real run.
 - Apple subscriptions can't be cancelled by us: account deletion warns the user to cancel in iOS Settings.
