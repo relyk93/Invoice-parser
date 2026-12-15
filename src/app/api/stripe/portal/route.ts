@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { routeHandlerClient } from "@/lib/supabase-server";
-import { supabaseAdmin } from "@/lib/supabase";
+import { supabaseAdmin } from "@/lib/supabase-admin";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+
+export const runtime = "nodejs";
 
 export async function GET(req: NextRequest) {
   const supabase = routeHandlerClient();
@@ -18,7 +20,7 @@ export async function GET(req: NextRequest) {
     .from("subscriptions")
     .select("stripe_customer_id")
     .eq("user_id", user.id)
-    .single();
+    .maybeSingle();
 
   if (!sub?.stripe_customer_id) {
     return NextResponse.redirect(new URL("/#pricing", req.url));
@@ -26,7 +28,7 @@ export async function GET(req: NextRequest) {
 
   const session = await stripe.billingPortal.sessions.create({
     customer: sub.stripe_customer_id,
-    return_url: `${process.env.NEXT_PUBLIC_APP_URL}/dashboard`,
+    return_url: `${process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin}/dashboard`,
   });
 
   return NextResponse.redirect(session.url);

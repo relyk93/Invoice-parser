@@ -1,26 +1,32 @@
 "use client";
 
+import { useState } from "react";
 import type { ParsedInvoice } from "@/types";
+import { exportFileName, formatMoney as fmt, toCsv, toTsv } from "@/lib/invoice";
 
 interface Props { data: ParsedInvoice; }
 
+const pill = { display: "flex", alignItems: "center", gap: 6, padding: "8px 18px", borderRadius: 999, border: "1.5px solid var(--border)", background: "var(--surface)", fontWeight: 700, fontSize: 13, color: "var(--text)", cursor: "pointer" } as const;
+
 export default function ResultTable({ data }: Props) {
+  const [copied, setCopied] = useState<"ok" | "fail" | null>(null);
+
   function exportCSV() {
-    const rows: string[][] = [
-      ["Field", "Value"],
-      ["Vendor", data.vendorName ?? ""], ["Invoice #", data.invoiceNumber ?? ""],
-      ["Invoice Date", data.invoiceDate ?? ""], ["Due Date", data.dueDate ?? ""],
-      ["Currency", data.currency ?? ""], ["Subtotal", data.subtotal?.toString() ?? ""],
-      ["Tax", data.tax?.toString() ?? ""], ["Total", data.total?.toString() ?? ""],
-      ["Notes", data.notes ?? ""], [], ["Line Items"],
-      ["Description", "Quantity", "Unit Price", "Total"],
-      ...data.lineItems.map((li) => [li.description, li.quantity?.toString() ?? "", li.unitPrice?.toString() ?? "", li.total?.toString() ?? ""]),
-    ];
-    const csv = rows.map((r) => r.map((v) => `"${v.replace(/"/g, '""')}"`).join(",")).join("\n");
-    const blob = new Blob([csv], { type: "text/csv" });
+    const blob = new Blob([toCsv(data)], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement("a"); a.href = url; a.download = "invoice.csv"; a.click();
+    const a = document.createElement("a");
+    a.href = url; a.download = exportFileName(data); a.click();
     URL.revokeObjectURL(url);
+  }
+
+  async function copyForSheets() {
+    try {
+      await navigator.clipboard.writeText(toTsv(data));
+      setCopied("ok");
+    } catch {
+      setCopied("fail");
+    }
+    setTimeout(() => setCopied(null), 2500);
   }
 
   const summaryRows = [
@@ -29,8 +35,8 @@ export default function ResultTable({ data }: Props) {
     { label: "Date", value: data.invoiceDate },
     { label: "Due", value: data.dueDate },
     { label: "Currency", value: data.currency },
-    { label: "Subtotal", value: fmt(data.subtotal, data.currency) },
-    { label: "Tax", value: fmt(data.tax, data.currency) },
+    { label: "Subtotal", value: data.subtotal != null ? fmt(data.subtotal, data.currency) : null },
+    { label: "Tax", value: data.tax != null ? fmt(data.tax, data.currency) : null },
     { label: "Notes", value: data.notes },
   ].filter((r) => r.value != null && r.value !== "" && r.value !== "—");
 
@@ -38,9 +44,12 @@ export default function ResultTable({ data }: Props) {
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <h2 style={{ fontWeight: 800, fontSize: "1.1rem", color: "var(--text)", margin: 0 }}>Extracted Data</h2>
-        <button onClick={exportCSV} style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 18px", borderRadius: 999, border: "1.5px solid var(--border)", background: "var(--surface)", fontWeight: 700, fontSize: 13, color: "var(--text)", cursor: "pointer" }}>
-          ↓ Export CSV
-        </button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button type="button" onClick={copyForSheets} style={pill} aria-live="polite">
+            {copied === "ok" ? "✓ Copied" : copied === "fail" ? "Copy failed" : "Copy for spreadsheet"}
+          </button>
+          <button type="button" onClick={exportCSV} style={pill}>↓ Export CSV</button>
+        </div>
       </div>
 
       {/* Summary rows */}
@@ -58,11 +67,11 @@ export default function ResultTable({ data }: Props) {
         <div>
           <p style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.08em", color: "var(--muted)", textTransform: "uppercase", marginBottom: 10 }}>Line Items</p>
           <div style={{ borderRadius: 20, overflow: "hidden", border: "1.5px solid var(--border)" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+            <table aria-label="Line items" style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
               <thead>
                 <tr style={{ background: "var(--bg)" }}>
                   {["Description", "Qty", "Unit Price", "Total"].map((h, i) => (
-                    <th key={h} style={{ padding: "10px 14px", fontWeight: 700, color: "var(--muted)", textAlign: i === 0 ? "left" : "right", borderBottom: "1px solid var(--border)" }}>{h}</th>
+                    <th key={h} scope="col" style={{ padding: "10px 14px", fontWeight: 700, color: "var(--muted)", textAlign: i === 0 ? "left" : "right", borderBottom: "1px solid var(--border)" }}>{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -90,11 +99,4 @@ export default function ResultTable({ data }: Props) {
       )}
     </div>
   );
-}
-
-function fmt(value: number | null | undefined, currency: string | null | undefined): string {
-  if (value == null) return "—";
-  const map: Record<string, string> = { USD: "$", EUR: "€", GBP: "£", CAD: "CA$", AUD: "A$" };
-  const symbol = currency ? (map[currency.toUpperCase()] ?? currency + " ") : "$";
-  return `${symbol}${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }

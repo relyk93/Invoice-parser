@@ -45,5 +45,6 @@ export interface Subscription {
   priceId: string | null;
   status: string;
   currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
   createdAt: string;
 }

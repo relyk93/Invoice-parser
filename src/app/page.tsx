@@ -3,41 +3,17 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import UploadZone from "@/components/UploadZone";
-import ResultTable from "@/components/ResultTable";
+import ParsePanel from "@/components/ParsePanel";
 import { supabase } from "@/lib/supabase";
-import type { ParsedInvoice } from "@/types";
 
 export default function Home() {
   const router = useRouter();
-  const [result, setResult] = useState<ParsedInvoice | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setUserEmail(data.user?.email ?? null));
+    supabase.auth.getUser().then(({ data }) => { setUserEmail(data.user?.email ?? null); setAuthChecked(true); });
   }, []);
-
-  async function handleFile(file: File) {
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { router.push("/auth"); return; }
-    setLoading(true); setError(null); setResult(null);
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/parse", { method: "POST", body: formData });
-      const data = await res.json();
-      if (!res.ok) {
-        if (res.status === 401) { router.push("/auth"); return; }
-        if (res.status === 402) { setError(data.error + " Upgrade your plan below."); return; }
-        throw new Error(data.error ?? "Parse failed");
-      }
-      setResult(data.result);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
-    } finally { setLoading(false); }
-  }
 
   return (
     <div style={{ background: "var(--bg)", minHeight: "100vh" }}>
@@ -92,25 +68,23 @@ export default function Home() {
 
           {/* Upload card */}
           <div style={{ background: "var(--surface)", borderRadius: 28, boxShadow: "var(--card-shadow-lg)", padding: "28px", border: "1px solid var(--border)" }}>
-            <UploadZone onFile={handleFile} loading={loading} />
+            {authChecked && !userEmail ? (
+              <div style={{ padding: "24px 8px" }}>
+                <p style={{ fontWeight: 800, fontSize: "1.05rem", color: "var(--text)", margin: "0 0 6px" }}>Sign in to parse your first invoice</p>
+                <p style={{ fontSize: 14, color: "var(--muted)", margin: "0 0 18px" }}>Create an account, pick a plan, and start extracting in under a minute.</p>
+                <Link href="/auth" style={{ display: "inline-block", padding: "12px 28px", borderRadius: 999, fontWeight: 800, fontSize: 14, color: "#fff", textDecoration: "none", background: "var(--text)" }}>
+                  Sign in or create account
+                </Link>
+              </div>
+            ) : (
+              <ParsePanel
+                onUnauthenticated={() => router.push("/auth")}
+                onBlocked={() => { document.getElementById("pricing")?.scrollIntoView({ behavior: "smooth" }); }}
+              />
+            )}
           </div>
-
-          {error && (
-            <div style={{ marginTop: 16, padding: "12px 16px", borderRadius: 16, background: "#fef2f2", border: "1px solid #fecaca", color: "#dc2626", fontSize: 14, fontWeight: 600 }}>
-              {error}
-            </div>
-          )}
         </div>
       </section>
-
-      {/* Result */}
-      {result && (
-        <section style={{ maxWidth: 720, margin: "0 auto", padding: "0 1.25rem 48px" }}>
-          <div style={{ background: "var(--surface)", borderRadius: 28, boxShadow: "var(--card-shadow)", border: "1px solid var(--border)", padding: 24 }}>
-            <ResultTable data={result} />
-          </div>
-        </section>
-      )}
 
       {/* How it works */}
       <section style={{ maxWidth: 900, margin: "0 auto", padding: "48px 1.25rem" }}>
@@ -156,7 +130,7 @@ export default function Home() {
                 </li>
               ))}
             </ul>
-            <Link href="/auth?plan=starter" style={{ display: "block", textAlign: "center", padding: "13px", borderRadius: 999, border: "1.5px solid var(--border)", fontWeight: 700, fontSize: 14, color: "var(--text)", textDecoration: "none", background: "var(--bg)" }}>
+            <Link href="/api/stripe/checkout?plan=starter" style={{ display: "block", textAlign: "center", padding: "13px", borderRadius: 999, border: "1.5px solid var(--border)", fontWeight: 700, fontSize: 14, color: "var(--text)", textDecoration: "none", background: "var(--bg)" }}>
               Get started
             </Link>
           </div>
@@ -167,12 +141,12 @@ export default function Home() {
             <div style={{ display: "inline-block", padding: "3px 12px", borderRadius: 999, background: "rgba(37,99,235,0.3)", fontSize: 11, fontWeight: 800, color: "#93c5fd", letterSpacing: "0.05em", marginBottom: 12, position: "relative" }}>
               MOST POPULAR
             </div>
-            <p style={{ fontSize: 13, fontWeight: 700, color: "rgba(255,255,255,0.5)", marginBottom: 8 }}>Pro</p>
+            <p style={{ fontSize: 13, fontWeight: 700, color: "rgba(255,255,255,0.72)", marginBottom: 8 }}>Pro</p>
             <div style={{ display: "flex", alignItems: "baseline", gap: 4, marginBottom: 4, position: "relative" }}>
               <span style={{ fontSize: "2.5rem", fontWeight: 900, letterSpacing: "-0.04em", color: "#fff" }}>$29</span>
-              <span style={{ fontSize: 14, color: "rgba(255,255,255,0.4)", fontWeight: 500 }}>/month</span>
+              <span style={{ fontSize: 14, color: "rgba(255,255,255,0.72)", fontWeight: 500 }}>/month</span>
             </div>
-            <p style={{ fontSize: 13, color: "rgba(255,255,255,0.4)", marginBottom: 24, position: "relative" }}>Unlimited documents</p>
+            <p style={{ fontSize: 13, color: "rgba(255,255,255,0.72)", marginBottom: 24, position: "relative" }}>Unlimited documents</p>
             <ul style={{ listStyle: "none", padding: 0, margin: "0 0 28px", display: "flex", flexDirection: "column", gap: 10, position: "relative" }}>
               {["PDF + image support", "CSV export", "Parse history", "Priority support"].map(f => (
                 <li key={f} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, color: "rgba(255,255,255,0.85)", fontWeight: 500 }}>
@@ -181,7 +155,7 @@ export default function Home() {
                 </li>
               ))}
             </ul>
-            <Link href="/auth?plan=pro" style={{ display: "block", textAlign: "center", padding: "13px", borderRadius: 999, fontWeight: 800, fontSize: 14, color: "var(--text)", textDecoration: "none", background: "#fff", boxShadow: "var(--btn-shadow)", position: "relative" }}>
+            <Link href="/api/stripe/checkout?plan=pro" style={{ display: "block", textAlign: "center", padding: "13px", borderRadius: 999, fontWeight: 800, fontSize: 14, color: "var(--text)", textDecoration: "none", background: "#fff", boxShadow: "var(--btn-shadow)", position: "relative" }}>
               Get started
             </Link>
           </div>
@@ -190,7 +164,7 @@ export default function Home() {
 
       {/* Footer */}
       <footer style={{ borderTop: "1px solid var(--border)", padding: "28px 1.25rem", textAlign: "center", fontSize: 13, color: "var(--muted)" }}>
-        © 2025 InvoiceAI — Powered by Claude AI
+        © {new Date().getFullYear()} InvoiceAI — Powered by Claude AI
       </footer>
     </div>
   );
