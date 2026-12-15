@@ -3,6 +3,7 @@
 import { useState } from "react";
 import UploadZone from "@/components/UploadZone";
 import ResultTable from "@/components/ResultTable";
+import { prepareUpload } from "@/lib/compressImage";
 import type { ParsedInvoice } from "@/types";
 
 interface Props {
@@ -26,8 +27,9 @@ export default function ParsePanel({ disabled, disabledMessage, onParsed, onUnau
   async function handleFile(file: File) {
     setLoading(true); setError(null); setNotice(null); setResult(null);
     try {
+      const upload = await prepareUpload(file);
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", upload);
       const res = await fetch("/api/parse", { method: "POST", body: formData });
       // Platform errors (e.g. 413 from the host) may not be JSON.
       const body = await res.json().catch(() => null);
@@ -42,8 +44,8 @@ export default function ParsePanel({ disabled, disabledMessage, onParsed, onUnau
       setFileName(file.name);
       if (body.saved === false) setNotice("Parsed, but we couldn't save this to your history. Export it now to keep it.");
       onParsed?.({ id: body.id, fileName: file.name, parsedAt: body.parsedAt, data: body.result, saved: body.saved !== false });
-    } catch {
-      setError("Network error. Check your connection and try again.");
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : "Network error. Check your connection and try again.");
     } finally {
       setLoading(false);
     }

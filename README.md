@@ -63,7 +63,7 @@ Open [http://localhost:3000](http://localhost:3000).
 npm run lint && npx tsc --noEmit && npm test && npm run build
 ```
 
-Uploads are limited to 4 MB (Vercel's serverless request cap is 4.5 MB).
+PDFs are limited to 4 MB (Vercel's serverless request cap is 4.5 MB). Photos up to 30 MB are shrunk in the browser before upload.
 
 ## Project Structure
 

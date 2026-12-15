@@ -2,14 +2,13 @@
 
 import { useCallback } from "react";
 import { useDropzone } from "react-dropzone";
+import { MAX_RAW_IMAGE_BYTES, MAX_UPLOAD_BYTES } from "@/lib/compressImage";
 
 interface Props {
   onFile: (file: File) => void;
   loading: boolean;
   disabled?: boolean;
 }
-
-const MAX_BYTES = 4 * 1024 * 1024;
 
 const ACCEPTED = {
   "application/pdf": [".pdf"],
@@ -22,11 +21,15 @@ export default function UploadZone({ onFile, loading, disabled }: Props) {
   const onDrop = useCallback((accepted: File[]) => { if (accepted[0]) onFile(accepted[0]); }, [onFile]);
 
   const { getRootProps, getInputProps, isDragActive, fileRejections } = useDropzone({
-    onDrop, accept: ACCEPTED, multiple: false, disabled: loading || disabled, maxSize: MAX_BYTES,
+    onDrop, accept: ACCEPTED, multiple: false, disabled: loading || disabled,
+    // Images are shrunk in the browser before upload; PDFs can't be, so they keep the 4 MB cap.
+    validator: (f) =>
+      f.type === "application/pdf" && f.size > MAX_UPLOAD_BYTES ? { code: "file-too-large", message: "That PDF is over 4 MB. Try compressing it or exporting fewer pages." }
+      : f.size > MAX_RAW_IMAGE_BYTES ? { code: "file-too-large", message: "That image is over 30 MB. Try a smaller photo." } : null,
   });
   const rejection = fileRejections[0]?.errors[0];
   const rejectionMessage = rejection
-    ? rejection.code === "file-too-large" ? "That file is over 4 MB." : "Unsupported file. Use PDF, JPG, PNG or WebP."
+    ? rejection.code === "file-too-large" ? rejection.message : "Unsupported file. Use PDF, JPG, PNG or WebP."
     : null;
 
   return (
@@ -67,7 +70,7 @@ export default function UploadZone({ onFile, loading, disabled }: Props) {
             <p style={{ fontWeight: 800, fontSize: "1.05rem", color: "var(--text)", margin: 0 }}>
               {isDragActive ? "Drop it!" : "Drop your invoice here"}
             </p>
-            <p style={{ fontSize: 13, color: "var(--muted)", margin: "4px 0 0" }}>PDF, JPG, PNG or WebP · max 4 MB</p>
+            <p style={{ fontSize: 13, color: "var(--muted)", margin: "4px 0 0" }}>PDF (up to 4 MB), or a JPG, PNG or WebP photo (we shrink large photos automatically)</p>
             {rejectionMessage && <p role="alert" style={{ fontSize: 13, color: "#b91c1c", fontWeight: 700, margin: "8px 0 0" }}>{rejectionMessage}</p>}
           </div>
 

@@ -20,7 +20,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Long invoices were truncated (token limit); malformed or partial model output crashed the UI
 - Stripe webhook now syncs plan changes made in the billing portal, payment failures, and returns 5xx on DB errors so Stripe retries
 - Quota can no longer be exceeded by concurrent uploads; failed parses don't consume quota
-- Open redirect in the auth callback; upload limit lowered to 4 MB to fit Vercel's request cap
+- Open redirect in the auth callback; 4 MB PDF cap to fit Vercel's request cap, with large phone photos auto-shrunk in the browser
 - Upgraded Next.js to a patched 15.5.x release
 
 ### Removed
