@@ -1,32 +1,35 @@
 # Roadmap
 
-## v0.1 — MVP (Current)
+## v0.1 — MVP ✅
 - [x] Project scaffold (Next.js + Supabase + Stripe)
-- [ ] Drag-and-drop upload (PDF + image)
-- [ ] Claude AI extraction
-- [ ] Results table + CSV export
-- [ ] Supabase auth
-- [ ] Stripe billing (Starter $12/mo, Pro $29/mo)
-- [ ] Usage limits enforcement per plan
+- [x] Drag-and-drop upload (PDF + image)
+- [x] Claude AI extraction
+- [x] Results table + CSV export + copy for spreadsheet
+- [x] Supabase auth (email + password reset)
+- [x] Stripe billing (Starter $12/mo, Pro $29/mo)
+- [x] Usage limits enforcement per plan
 - [ ] Deploy to Vercel
 
 ## v0.2 — Retention & Growth
+- [x] Parse history with search, paging and delete
+- [ ] Google sign-in
 - [ ] Email results to inbox after parsing
-- [ ] Parse history with search
-- [ ] One-click re-parse with updated prompt
-- [ ] Referral program (1 free month per referral)
+- [ ] One-click re-parse (needs original-file storage)
 
 ## v0.3 — Integrations
-- [ ] CSV / Excel export (already planned in v0.1)
+- [ ] Excel (.xlsx) export
+- [ ] Zapier / webhook trigger on parse complete
 - [ ] Google Sheets direct push
 - [ ] QuickBooks Online export
-- [ ] Zapier webhook trigger on parse complete
 
 ## v0.4 — Power Users
-- [ ] REST API access (Pro plan)
 - [ ] Bulk upload (zip of invoices)
 - [ ] Custom extraction fields
 - [ ] Team accounts / seat billing
+
+## Not planned
+- Public REST API (not what these users need)
+- Referral program
 
 ## Future
 - Mobile app (React Native)

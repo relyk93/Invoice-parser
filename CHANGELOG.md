@@ -30,7 +30,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Email delivery of parsed results
 - QuickBooks / Xero export integration
 - Bulk upload (multiple files at once)
-- API access for Pro users
 
 ## [0.1.0] - 2026-05-28
 
