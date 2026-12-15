@@ -126,7 +126,7 @@ export default function Home() {
             </div>
             <p style={{ fontSize: 13, color: "var(--muted)", marginBottom: 24 }}>50 documents per month</p>
             <ul style={{ listStyle: "none", padding: 0, margin: "0 0 28px", display: "flex", flexDirection: "column", gap: 10 }}>
-              {["PDF + image support", "CSV export", "Parse history"].map(f => (
+              {["PDF + photo uploads", "CSV & Excel export", "Email results to yourself", "Searchable history"].map(f => (
                 <li key={f} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, color: "var(--text)", fontWeight: 500 }}>
                   <span style={{ width: 20, height: 20, borderRadius: "50%", background: "var(--accent-light)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, color: "var(--accent)", fontWeight: 800, flexShrink: 0 }}>✓</span>
                   {f}
@@ -151,7 +151,7 @@ export default function Home() {
             </div>
             <p style={{ fontSize: 13, color: "rgba(255,255,255,0.72)", marginBottom: 24, position: "relative" }}>Unlimited documents</p>
             <ul style={{ listStyle: "none", padding: 0, margin: "0 0 28px", display: "flex", flexDirection: "column", gap: 10, position: "relative" }}>
-              {["PDF + image support", "CSV export", "Parse history", "Priority support"].map(f => (
+              {["PDF + photo uploads", "CSV & Excel export", "Email results to yourself", "Searchable history", "No monthly limit"].map(f => (
                 <li key={f} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, color: "rgba(255,255,255,0.85)", fontWeight: 500 }}>
                   <span style={{ width: 20, height: 20, borderRadius: "50%", background: "rgba(37,99,235,0.3)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, color: "#93c5fd", fontWeight: 800, flexShrink: 0 }}>✓</span>
                   {f}
@@ -162,6 +162,26 @@ export default function Home() {
               Get started
             </Link>
           </div>
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section style={{ maxWidth: 720, margin: "0 auto", padding: "0 1.25rem 64px" }} aria-labelledby="faq-title">
+        <h2 id="faq-title" style={{ textAlign: "center", fontSize: "1.35rem", fontWeight: 800, marginBottom: 20, letterSpacing: "-0.02em", color: "var(--text)" }}>Quick answers</h2>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {[
+            ["What files work?", "PDFs, or photos and screenshots (JPG, PNG, WebP). On your phone you can snap a photo straight from the app. PDFs can be up to 4 MB; large photos are shrunk automatically."],
+            ["Is it always right?", "It's accurate on most invoices, but it's AI, so give totals and dates a quick look before you use them. Anything it can't find is left blank rather than guessed."],
+            ["Do you keep my invoices?", "No. The file is read once and not stored. We save only the extracted data in your history, and you can delete any result, or your whole account, at any time."],
+            ["What counts toward my limit?", "One successful parse is one document. Failed or unreadable files are free. Starter resets on the 1st of each month; Pro has no limit."],
+            ["How do I get my data out?", "Download a CSV or Excel file, copy it straight into a spreadsheet, have each result emailed to you, or send it to Zapier with a webhook."],
+            ["How do I cancel?", "Open your dashboard and choose Manage billing. If you subscribed in the iPhone app, cancel in Settings → Apple ID → Subscriptions instead. Either way you keep access until the end of the period you paid for."],
+          ].map(([q, a]) => (
+            <details key={q} style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 16, padding: "14px 18px" }}>
+              <summary style={{ cursor: "pointer", fontWeight: 700, color: "var(--text)" }}>{q}</summary>
+              <p style={{ margin: "10px 0 0", fontSize: 14, color: "var(--muted)", lineHeight: 1.6 }}>{a}</p>
+            </details>
+          ))}
         </div>
       </section>
 
