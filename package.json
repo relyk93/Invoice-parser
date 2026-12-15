@@ -8,10 +8,15 @@
     "start": "next start",
     "lint": "next lint",
     "test": "node --import tsx --test tests/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "ios:sync": "cap sync ios",
+    "ios:open": "cap open ios"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "@revenuecat/purchases-capacitor": "^15.3.0",
     "@supabase/auth-helpers-nextjs": "^0.10.0",
     "@supabase/supabase-js": "^2.49.0",
     "@tailwindcss/postcss": "^4.3.0",
@@ -28,6 +33,7 @@
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
     "@eslint/eslintrc": "^3.3.7",
     "@types/node": "^20",
     "@types/nodemailer": "^8.0.2",

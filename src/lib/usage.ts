@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "./supabase-admin";
 import { PLANS } from "./plans";
+import { getEntitlement } from "./entitlement";
 import { accessState, blockedReason, startOfMonthUTC } from "./subscription";
 
 /** Documents used this month, from the server-controlled ledger (not mutable history). */
@@ -21,18 +22,18 @@ export type Reservation =
 export async function reserveParse(userId: string): Promise<Reservation> {
   const db = supabaseAdmin();
 
-  const { data: sub, error: subError } = await db
-    .from("subscriptions")
-    .select("plan_id, status")
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (subError) return { allowed: false, reason: "We couldn't verify your plan. Please try again.", status: 503 };
-
-  if (!sub || accessState(sub.status) !== "active") {
-    return { allowed: false, reason: blockedReason(sub?.status), status: 402 };
+  let sub;
+  try {
+    sub = await getEntitlement(userId);
+  } catch {
+    return { allowed: false, reason: "We couldn't verify your plan. Please try again.", status: 503 };
   }
 
-  const plan = PLANS.find((p) => p.id === sub.plan_id);
+  if (accessState(sub.status) !== "active") {
+    return { allowed: false, reason: blockedReason(sub.status), status: 402 };
+  }
+
+  const plan = PLANS.find((p) => p.id === sub.planId);
   if (!plan) return { allowed: false, reason: "Unknown plan. Please contact support.", status: 402 };
 
   const { data: reservationId, error } = await db.rpc("reserve_usage", {

@@ -7,6 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
+- iOS app shell (Capacitor) with Apple In-App Purchase via RevenueCat; separate `apple_subscriptions` table; migration `006`
 - Account deletion, privacy and terms pages, camera capture, installable web app manifest
 - Excel (.xlsx) export, Google and Apple sign-in, signed webhook trigger (Zapier/Make/n8n) with SSRF protection, opt-in email of each parsed invoice via Gmail or iCloud SMTP; a verified "send results to" address (Apple Hide My Email users), migrations `003`, `004`, `005`
 - Upload and parse directly from the dashboard; usage meter with per-plan quota

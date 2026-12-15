@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { isNativeIOS } from "@/lib/iap";
 import ParsePanel from "@/components/ParsePanel";
 import { supabase } from "@/lib/supabase";
 
@@ -10,6 +11,8 @@ export default function Home() {
   const router = useRouter();
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
+  const [native, setNative] = useState(false);
+  useEffect(() => setNative(isNativeIOS()), []);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => { setUserEmail(data.user?.email ?? null); setAuthChecked(true); });
@@ -130,7 +133,7 @@ export default function Home() {
                 </li>
               ))}
             </ul>
-            <Link href="/api/stripe/checkout?plan=starter" style={{ display: "block", textAlign: "center", padding: "13px", borderRadius: 999, border: "1.5px solid var(--border)", fontWeight: 700, fontSize: 14, color: "var(--text)", textDecoration: "none", background: "var(--bg)" }}>
+            <Link href={native ? "/dashboard" : "/api/stripe/checkout?plan=starter"} style={{ display: "block", textAlign: "center", padding: "13px", borderRadius: 999, border: "1.5px solid var(--border)", fontWeight: 700, fontSize: 14, color: "var(--text)", textDecoration: "none", background: "var(--bg)" }}>
               Get started
             </Link>
           </div>
@@ -155,7 +158,7 @@ export default function Home() {
                 </li>
               ))}
             </ul>
-            <Link href="/api/stripe/checkout?plan=pro" style={{ display: "block", textAlign: "center", padding: "13px", borderRadius: 999, fontWeight: 800, fontSize: 14, color: "var(--text)", textDecoration: "none", background: "#fff", boxShadow: "var(--btn-shadow)", position: "relative" }}>
+            <Link href={native ? "/dashboard" : "/api/stripe/checkout?plan=pro"} style={{ display: "block", textAlign: "center", padding: "13px", borderRadius: 999, fontWeight: 800, fontSize: 14, color: "var(--text)", textDecoration: "none", background: "#fff", boxShadow: "var(--btn-shadow)", position: "relative" }}>
               Get started
             </Link>
           </div>

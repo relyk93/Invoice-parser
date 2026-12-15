@@ -5,6 +5,7 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { isEmailConfigured, isPrivateRelay, isValidEmail, recipientFor, sendParsedEmail, sendVerificationEmail } from "@/lib/email";
 import { normalizeInvoice } from "@/lib/invoice";
 import { accessState } from "@/lib/subscription";
+import { getEntitlement } from "@/lib/entitlement";
 
 export const runtime = "nodejs";
 
@@ -92,8 +93,8 @@ export async function POST() {
   const user = await getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const db = supabaseAdmin();
-  const { data: sub } = await db.from("subscriptions").select("status").eq("user_id", user.id).maybeSingle();
-  if (accessState(sub?.status) !== "active") {
+  const sub = await getEntitlement(user.id).catch(() => null);
+  if (!sub || accessState(sub.status) !== "active") {
     return NextResponse.json({ error: "An active subscription is required." }, { status: 402 });
   }
   const { data: s } = await db.from("user_settings").select("email_to, email_to_verified").eq("user_id", user.id).maybeSingle();

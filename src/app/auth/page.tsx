@@ -1,10 +1,11 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { isPlanId, safeNext } from "@/lib/subscription";
+import { isNativeIOS } from "@/lib/iap";
 
 type Mode = "signin" | "signup" | "forgot" | "reset";
 
@@ -25,6 +26,8 @@ function AuthForm() {
   const plan = isPlanId(rawPlan) ? rawPlan : null;
 
   const nextPath = safeNext(params.get("next"));
+  const [native, setNative] = useState(false);
+  useEffect(() => setNative(isNativeIOS()), []);
   const [mode, setMode] = useState<Mode>(params.get("reset") ? "reset" : "signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -118,9 +121,9 @@ function AuthForm() {
 
       {(mode === "signin" || mode === "signup") && (
         <>
-          <button type="button" onClick={() => signInWithProvider("google")} style={{ width: "100%", padding: "13px", borderRadius: 999, border: "1.5px solid var(--border)", background: "var(--surface)", color: "var(--text)", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
+          {!native && <button type="button" onClick={() => signInWithProvider("google")} style={{ width: "100%", padding: "13px", borderRadius: 999, border: "1.5px solid var(--border)", background: "var(--surface)", color: "var(--text)", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
             Continue with Google
-          </button>
+          </button>}
           <button type="button" onClick={() => signInWithProvider("apple")} style={{ width: "100%", padding: "13px", borderRadius: 999, border: "1.5px solid #000", background: "#000", color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
             <span aria-hidden="true">&#63743;</span> Continue with Apple
           </button>

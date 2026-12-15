@@ -46,5 +46,6 @@ export interface Subscription {
   status: string;
   currentPeriodEnd: string | null;
   cancelAtPeriodEnd: boolean;
+  provider: "stripe" | "apple";
   createdAt: string;
 }

@@ -137,3 +137,68 @@ test("isValidEmail rejects header-injection and junk", () => {
   assert.ok(isValidEmail("a@b.co"));
   for (const bad of ["a@b", "a b@c.com", "a@b.com\r\nBcc: x@y.com", "a@b.com,c@d.com", "<a@b.com>", ""]) assert.ok(!isValidEmail(bad), bad);
 });
+
+import { mapRevenueCatEvent, planFromProduct, mapSubscriber, transferUserIds } from "../src/lib/revenuecat";
+
+const UID = "123e4567-e89b-42d3-a456-426614174000";
+const NOW = Date.UTC(2026, 11, 14);
+
+test("revenuecat events map to subscription state", () => {
+  const future = NOW + 30 * 86400_000;
+  const base = { app_user_id: UID, product_id: "invoiceai_pro_monthly", expiration_at_ms: future, store: "APP_STORE", event_timestamp_ms: NOW };
+  assert.equal(mapRevenueCatEvent({ ...base, type: "INITIAL_PURCHASE" }, NOW)?.status, "active");
+  assert.equal(mapRevenueCatEvent({ ...base, type: "INITIAL_PURCHASE" }, NOW)?.planId, "pro");
+  const cancelled = mapRevenueCatEvent({ ...base, type: "CANCELLATION" }, NOW);
+  assert.equal(cancelled?.status, "active");
+  assert.equal(cancelled?.cancelAtPeriodEnd, true);
+  assert.equal(mapRevenueCatEvent({ ...base, type: "BILLING_ISSUE" }, NOW)?.status, "past_due");
+  assert.equal(mapRevenueCatEvent({ ...base, type: "EXPIRATION", expiration_at_ms: NOW - 1 }, NOW)?.status, "canceled");
+  // refund: cancellation with an expiry already in the past ends access now
+  assert.equal(mapRevenueCatEvent({ ...base, type: "CANCELLATION", expiration_at_ms: NOW - 1 }, NOW)?.status, "canceled");
+});
+
+test("revenuecat ignores test, anonymous, non-App-Store and unknown events", () => {
+  assert.equal(mapRevenueCatEvent({ type: "TEST", app_user_id: UID }, NOW), null);
+  assert.equal(mapRevenueCatEvent({ type: "RENEWAL", app_user_id: "$RCAnonymousID:abc" }, NOW), null);
+  assert.equal(mapRevenueCatEvent({ type: "RENEWAL", app_user_id: UID, store: "PLAY_STORE" }, NOW), null);
+  assert.equal(mapRevenueCatEvent({ type: "TRANSFER", app_user_id: UID }, NOW), null);
+  assert.equal(planFromProduct("com.x.starter.monthly"), "starter");
+  assert.equal(planFromProduct("mystery"), null);
+});
+
+test("transfer events list both users", () => {
+  const A = "123e4567-e89b-42d3-a456-426614174000", B = "223e4567-e89b-42d3-a456-426614174000";
+  assert.deepEqual(transferUserIds({ type: "TRANSFER", transferred_from: [A], transferred_to: [B, "$RCAnonymousID:x"] }), [A, B]);
+  assert.deepEqual(transferUserIds({ type: "RENEWAL", transferred_to: [B] }), []);
+});
+
+test("mapSubscriber derives state from RevenueCat subscriber record", () => {
+  const id = "123e4567-e89b-42d3-a456-426614174000";
+  const soon = new Date(NOW + 5 * 86400_000).toISOString();
+  const past = new Date(NOW - 86400_000).toISOString();
+  assert.equal(mapSubscriber(id, { starter_m: { store: "app_store", expires_date: soon } }, NOW).status, "active");
+  assert.equal(mapSubscriber(id, { pro_m: { store: "app_store", expires_date: soon, unsubscribe_detected_at: past } }, NOW).cancelAtPeriodEnd, true);
+  assert.equal(mapSubscriber(id, { pro_m: { store: "app_store", expires_date: soon, billing_issues_detected_at: past } }, NOW).status, "past_due");
+  assert.equal(mapSubscriber(id, { pro_m: { store: "app_store", expires_date: past } }, NOW).status, "canceled");
+  assert.equal(mapSubscriber(id, { x: { store: "stripe", expires_date: soon } }, NOW).status, "canceled");
+  assert.equal(mapSubscriber(id, undefined, NOW).status, "canceled");
+  // best (latest-expiring) subscription wins
+  assert.equal(mapSubscriber(id, { starter_m: { store: "app_store", expires_date: past }, pro_m: { store: "app_store", expires_date: soon } }, NOW).planId, "pro");
+});
+
+test("product id fallback is segment-based", () => {
+  assert.equal(planFromProduct("com.example.production.starter"), "starter");
+  assert.equal(planFromProduct("app.pro.monthly"), "pro");
+  assert.equal(planFromProduct("production"), null);
+});
+
+import { effectiveAppleStatus, pickSubscription } from "../src/lib/subscription";
+test("expired apple rows stop granting access; active provider wins", () => {
+  const past = new Date(NOW - 1000).toISOString(), soon = new Date(NOW + 100000).toISOString();
+  assert.equal(effectiveAppleStatus("active", past, NOW), "canceled");
+  assert.equal(effectiveAppleStatus("active", soon, NOW), "active");
+  assert.equal(effectiveAppleStatus("past_due", past, NOW), "past_due");
+  assert.equal(pickSubscription({ status: "past_due", n: "a" }, { status: "active", n: "s" })?.n, "s");
+  assert.equal(pickSubscription({ status: "active", n: "a" }, { status: "active", n: "s" })?.n, "a");
+  assert.equal(pickSubscription({ status: "canceled", n: "a" }, null)?.n, "a");
+});

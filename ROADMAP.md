@@ -31,8 +31,10 @@
 - [x] In-app account deletion (cancels billing, removes all data)
 - [x] Privacy policy and terms pages
 - [x] "Take a photo" camera capture, installable web app manifest
-- [ ] Decide billing model for iOS (Apple In-App Purchase vs. web checkout)
-- [ ] Native iOS shell (Capacitor) with camera + share sheet
+- [x] iOS billing: Apple In-App Purchase via RevenueCat, Stripe stays on web
+- [x] Native iOS shell scaffolded (Capacitor) — see docs/ios-app-store.md
+- [ ] Build, sign and test on a real device (needs Xcode + Apple Developer account)
+- [ ] Share-sheet extension / push notifications (to avoid a 'thin wrapper' rejection)
 - [ ] App Store listing, screenshots, privacy labels
 
 ## Not planned

@@ -35,3 +35,18 @@ export function safeNext(next: string | null | undefined, fallback = "/dashboard
 export function isPlanId(v: string | null | undefined): v is "starter" | "pro" {
   return v === "starter" || v === "pro";
 }
+
+/**
+ * Apple subscriptions carry an expiry; if a renewal/expiration webhook is ever missed, a stale
+ * "active" row must not grant access forever. (Stripe rows are kept current by Stripe's own webhooks.)
+ */
+export function effectiveAppleStatus(status: string | null | undefined, periodEnd: string | null | undefined, now = Date.now()): string | null {
+  if (!status) return null;
+  if (accessState(status) === "active" && periodEnd && Date.parse(periodEnd) < now) return "canceled";
+  return status;
+}
+
+/** Pick which subscription to honour: an active one wins (Apple first), else Apple, else Stripe. */
+export function pickSubscription<T extends { status: string | null }>(apple: T | null, stripe: T | null): T | null {
+  return [apple, stripe].find((c) => c && accessState(c.status) === "active") ?? apple ?? stripe ?? null;
+}
