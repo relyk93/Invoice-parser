@@ -5,19 +5,27 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { PLANS } from "@/lib/plans";
-import { accessState } from "@/lib/subscription";
+import { accessState, effectiveAppleStatus, pickSubscription } from "@/lib/subscription";
 import ParsePanel from "@/components/ParsePanel";
 import ResultTable from "@/components/ResultTable";
+import WebhookSettings from "@/components/WebhookSettings";
+import EmailSettings from "@/components/EmailSettings";
+import DeleteAccount from "@/components/DeleteAccount";
+import NativePlanButtons from "@/components/NativePlanButtons";
+import { isNativeIOS } from "@/lib/iap";
 import type { ParseResult, Subscription } from "@/types";
 
 const PAGE_SIZE = 50;
 const card = { background: "var(--surface)", borderRadius: 24, border: "1.5px solid var(--border)", boxShadow: "var(--card-shadow)" } as const;
+const APPLE_SUBSCRIPTIONS_URL = "itms-apps://apps.apple.com/account/subscriptions";
+const pillLink = { padding: "10px 20px", borderRadius: 999, border: "1.5px solid var(--border)", fontWeight: 700, fontSize: 13, color: "var(--text)", textDecoration: "none", background: "var(--bg)" } as const;
 const eyebrow = { fontSize: 11, fontWeight: 800, letterSpacing: "0.08em", color: "var(--muted)", textTransform: "uppercase", marginBottom: 6 } as const;
 
 function Dashboard() {
   const router = useRouter();
   const params = useSearchParams();
   const justSubscribed = params.get("success") === "true";
+  const emailStatus = params.get("email");
 
   const [history, setHistory] = useState<ParseResult[]>([]);
   const [selected, setSelected] = useState<ParseResult | null>(null);
@@ -33,17 +41,33 @@ function Dashboard() {
   const [refresh, setRefresh] = useState(0);
   const historyRequest = useRef(0);
   const [blockedMessage, setBlockedMessage] = useState<string | null>(null);
+  const [native, setNative] = useState(false);
+  const [userId, setUserId] = useState<string | null>(null);
+  useEffect(() => setNative(isNativeIOS()), []);
   const polls = useRef(0);
 
   const loadSubscription = useCallback(async (userId: string) => {
-    const { data, error } = await supabase.from("subscriptions").select("*").eq("user_id", userId).maybeSingle();
-    if (error) throw error;
-    const next: Subscription | null = data && {
-      id: data.id, userId: data.user_id, stripeCustomerId: data.stripe_customer_id,
-      stripeSubscriptionId: data.stripe_subscription_id, planId: data.plan_id, priceId: data.price_id,
-      status: data.status, currentPeriodEnd: data.current_period_end,
-      cancelAtPeriodEnd: !!data.cancel_at_period_end, createdAt: data.created_at,
+    const [stripeRes, appleRes] = await Promise.all([
+      supabase.from("subscriptions").select("*").eq("user_id", userId).maybeSingle(),
+      supabase.from("apple_subscriptions").select("*").eq("user_id", userId).maybeSingle(),
+    ]);
+    if (stripeRes.error) throw stripeRes.error;
+    if (appleRes.error) throw appleRes.error;
+
+    const stripeRow = stripeRes.data && {
+      id: stripeRes.data.id, userId: stripeRes.data.user_id, stripeCustomerId: stripeRes.data.stripe_customer_id,
+      stripeSubscriptionId: stripeRes.data.stripe_subscription_id, planId: stripeRes.data.plan_id, priceId: stripeRes.data.price_id,
+      status: stripeRes.data.status, currentPeriodEnd: stripeRes.data.current_period_end,
+      cancelAtPeriodEnd: !!stripeRes.data.cancel_at_period_end, provider: "stripe" as const, createdAt: stripeRes.data.created_at,
     };
+    const appleRow = appleRes.data && {
+      id: appleRes.data.user_id, userId: appleRes.data.user_id, stripeCustomerId: null, stripeSubscriptionId: null,
+      planId: appleRes.data.plan_id, priceId: appleRes.data.product_id, status: effectiveAppleStatus(appleRes.data.status, appleRes.data.current_period_end) ?? "canceled",
+      currentPeriodEnd: appleRes.data.current_period_end, cancelAtPeriodEnd: !!appleRes.data.cancel_at_period_end,
+      provider: "apple" as const, createdAt: appleRes.data.updated_at,
+    };
+    // Same selection rule as the server (getEntitlement), so the UI never disagrees with what parsing allows.
+    const next: Subscription | null = pickSubscription(appleRow ?? null, stripeRow ?? null);
     setSubscription(next);
     return next;
   }, []);
@@ -58,6 +82,7 @@ function Dashboard() {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { router.push("/auth"); return; }
+      setUserId(user.id);
 
       await Promise.all([loadSubscription(user.id), loadUsage()]);
       setRefresh((n) => n + 1);
@@ -73,6 +98,7 @@ function Dashboard() {
   const state = accessState(subscription?.status);
   const plan = subscription ? PLANS.find((p) => p.id === subscription.planId) : null;
   const isActive = state === "active" && !!plan;
+  const isApple = subscription?.provider === "apple" && (state === "active" || state === "past_due");
   const hasCustomer = !!subscription?.stripeCustomerId;
 
   // After Stripe checkout the webhook may land a moment after the redirect: poll briefly.
@@ -171,6 +197,12 @@ function Dashboard() {
           </div>
         )}
 
+        {emailStatus && (
+          <div role={emailStatus === "verified" ? "status" : "alert"} style={{ padding: "14px 20px", borderRadius: 16, background: emailStatus === "verified" ? "#f0fdf4" : "#fef2f2", border: `1.5px solid ${emailStatus === "verified" ? "#86efac" : "#fecaca"}`, color: emailStatus === "verified" ? "#15803d" : "#b91c1c", fontSize: 14, fontWeight: 700 }}>
+            {emailStatus === "verified" ? "✓ Email confirmed — parsed invoices will be sent there." : "That confirmation link is invalid or expired. Request a new one under Automations."}
+          </div>
+        )}
+
         {loadError && (
           <div role="alert" style={{ padding: "14px 20px", borderRadius: 16, background: "#fef2f2", border: "1.5px solid #fecaca", color: "#b91c1c", fontSize: 14, fontWeight: 700, display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center" }}>
             <span>{loadError}</span>
@@ -180,7 +212,7 @@ function Dashboard() {
 
         {state === "past_due" && (
           <div role="alert" style={{ padding: "14px 20px", borderRadius: 16, background: "#fffbeb", border: "1.5px solid #fde68a", color: "#92400e", fontSize: 14, fontWeight: 700 }}>
-            Your last payment failed, so parsing is paused. <a href="/api/stripe/portal" style={{ color: "#92400e" }}>Update your payment method</a> to continue.
+            Your last payment failed, so parsing is paused. {isApple ? "Update your payment method in iPhone Settings → Apple ID → Subscriptions to continue." : native ? "Please resolve the billing issue to continue." : <><a href="/api/stripe/portal" style={{ color: "#92400e" }}>Update your payment method</a> to continue.</>}
           </div>
         )}
 
@@ -216,17 +248,28 @@ function Dashboard() {
               </>
             )}
           </div>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            {isActive && plan?.id === "starter" && (
-              <a href="/api/stripe/portal" style={{ padding: "10px 20px", borderRadius: 999, fontWeight: 700, fontSize: 13, color: "#fff", textDecoration: "none", background: "var(--accent)" }}>Upgrade to Pro</a>
-            )}
-            {hasCustomer && (
-              <a href="/api/stripe/portal" style={{ padding: "10px 20px", borderRadius: 999, border: "1.5px solid var(--border)", fontWeight: 700, fontSize: 13, color: "var(--text)", textDecoration: "none", background: "var(--bg)" }}>Manage billing</a>
-            )}
-            {!loading && !isActive && state !== "past_due" && (
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "flex-end" }}>
+            {native ? (
+              /* Inside the iOS app, billing must go through Apple: no Stripe links or mentions. */
+              isApple ? (
+                <a href={APPLE_SUBSCRIPTIONS_URL} style={pillLink}>Manage subscription</a>
+              ) : !loading && !isActive && state !== "past_due" && userId ? (
+                <NativePlanButtons userId={userId} />
+              ) : null
+            ) : isApple ? (
+              isActive && <span style={{ fontSize: 12, color: "var(--muted)", maxWidth: 260, textAlign: "right" }}>Subscribed through the App Store. Manage it in iPhone Settings → Apple ID → Subscriptions.</span>
+            ) : (
               <>
-                <a href="/api/stripe/checkout?plan=starter" style={{ padding: "10px 20px", borderRadius: 999, border: "1.5px solid var(--border)", fontWeight: 700, fontSize: 13, color: "var(--text)", textDecoration: "none", background: "var(--bg)" }}>Starter · $12/mo</a>
-                <a href="/api/stripe/checkout?plan=pro" style={{ padding: "10px 20px", borderRadius: 999, fontWeight: 700, fontSize: 13, color: "#fff", textDecoration: "none", background: "var(--text)" }}>Pro · $29/mo</a>
+                {isActive && plan?.id === "starter" && (
+                  <a href="/api/stripe/portal" style={{ ...pillLink, color: "#fff", background: "var(--accent)", border: "none" }}>Upgrade to Pro</a>
+                )}
+                {hasCustomer && <a href="/api/stripe/portal" style={pillLink}>Manage billing</a>}
+                {!loading && !isActive && state !== "past_due" && (
+                  <>
+                    <a href="/api/stripe/checkout?plan=starter" style={pillLink}>Starter · $12/mo</a>
+                    <a href="/api/stripe/checkout?plan=pro" style={{ ...pillLink, color: "#fff", background: "var(--text)", border: "none" }}>Pro · $29/mo</a>
+                  </>
+                )}
               </>
             )}
           </div>
@@ -242,7 +285,7 @@ function Dashboard() {
               disabled={!!quotaFull}
               disabledMessage={(
                 <p role="alert" style={{ margin: 0, fontSize: 14, color: "#92400e", fontWeight: 600 }}>
-                  You&apos;ve used all {plan?.documentsPerMonth} documents this month. <a href="/api/stripe/portal" style={{ color: "var(--accent)", fontWeight: 700 }}>Upgrade to Pro</a> for unlimited.
+                  You&apos;ve used all {plan?.documentsPerMonth} documents this month. {native ? (isApple ? <a href={APPLE_SUBSCRIPTIONS_URL} style={{ color: "var(--accent)", fontWeight: 700 }}>Upgrade to Pro</a> : "Upgrade to Pro") : isApple ? "Upgrade to Pro in iPhone Settings" : <a href="/api/stripe/portal" style={{ color: "var(--accent)", fontWeight: 700 }}>Upgrade to Pro</a>} for unlimited.
                 </p>
               )}
               onUnauthenticated={() => router.push("/auth")}
@@ -252,6 +295,13 @@ function Dashboard() {
           )}
           {blockedMessage && <p role="alert" style={{ color: "#b91c1c", fontSize: 13, fontWeight: 600 }}>{blockedMessage}</p>}
         </section>
+
+        {isActive && (
+          <details style={{ ...card, padding: "16px 24px" }}>
+            <summary style={{ cursor: "pointer", fontWeight: 800, fontSize: "1.05rem", color: "var(--text)" }}>Automations (email, Zapier / webhook)</summary>
+            <div style={{ marginTop: 14 }}><EmailSettings /><WebhookSettings /></div>
+          </details>
+        )}
 
         {/* History + selected */}
         <button
@@ -330,6 +380,15 @@ function Dashboard() {
             )}
           </main>
         </div>
+
+        <details style={{ ...card, padding: "16px 24px" }}>
+          <summary style={{ cursor: "pointer", fontWeight: 800, fontSize: "1.05rem", color: "#b91c1c" }}>Delete account</summary>
+          <div style={{ marginTop: 14 }}><DeleteAccount appleSubscription={isApple && isActive} /></div>
+        </details>
+
+        <p style={{ textAlign: "center", fontSize: 12, color: "var(--muted)", margin: "4px 0 0" }}>
+          <Link href="/privacy" style={{ color: "var(--muted)" }}>Privacy</Link> · <Link href="/terms" style={{ color: "var(--muted)" }}>Terms</Link>
+        </p>
       </div>
     </div>
   );

@@ -4,6 +4,7 @@ import { routeHandlerClient } from "@/lib/supabase-server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { PLANS } from "@/lib/plans";
 import { accessState, isPlanId } from "@/lib/subscription";
+import { isPrivateRelay } from "@/lib/email";
 
 export const runtime = "nodejs";
 
@@ -40,6 +41,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "We couldn't check your subscription. Please try again." }, { status: 503 });
   }
 
+  // Subscribed through Apple: a second (Stripe) subscription would double-bill.
+  const { data: apple, error: appleError } = await db.from("apple_subscriptions").select("status").eq("user_id", user.id).maybeSingle();
+  if (appleError) return NextResponse.json({ error: "We couldn't check your subscription. Please try again." }, { status: 503 });
+  if (apple && ["active", "past_due"].includes(accessState(apple.status))) {
+    return NextResponse.redirect(new URL("/dashboard", appUrl(req)));
+  }
+
   // Already subscribed: changing plans happens in the billing portal, not a second subscription.
   // (past-due users fix their card there too; a second subscription would double-bill).
   if (sub && ["active", "past_due"].includes(accessState(sub.status))) {
@@ -48,7 +56,10 @@ export async function GET(req: NextRequest) {
 
   let customerId = sub?.stripe_customer_id as string | undefined;
   if (!customerId) {
-    const customer = await stripe.customers.create({ email: user.email, metadata: { userId: user.id } });
+    const customer = await stripe.customers.create({
+      // Apple "Hide My Email" relay addresses often can't receive receipts: let Checkout ask for a real one.
+      email: isPrivateRelay(user.email) ? undefined : user.email,
+      metadata: { userId: user.id } });
     customerId = customer.id;
     await db
       .from("subscriptions")

@@ -34,13 +34,21 @@ async function syncSubscription(sub: Stripe.Subscription, fallbackPlanId?: strin
     cancel_at_period_end: sub.cancel_at_period_end,
   };
 
-  const resolvedUserId =
-    userId ??
-    (sub.metadata?.userId as string | undefined) ??
-    ((await db.from("subscriptions").select("user_id").eq("stripe_customer_id", customerId).maybeSingle()).data
-      ?.user_id as string | undefined);
-
-  if (!resolvedUserId) throw new Error(`No user found for Stripe customer ${customerId}`);
+  let resolvedUserId = userId ?? (sub.metadata?.userId as string | undefined);
+  if (!resolvedUserId) {
+    const { data: byCustomer, error: lookupError } = await db
+      .from("subscriptions").select("user_id").eq("stripe_customer_id", customerId).maybeSingle();
+    if (lookupError) throw new Error(lookupError.message); // transient failure: let Stripe retry
+    resolvedUserId = byCustomer?.user_id as string | undefined;
+  }
+  if (!resolvedUserId) {
+    // A canceled subscription for a deleted account has nobody to update: acknowledge it so Stripe stops retrying.
+    if (sub.status === "canceled") {
+      console.log(`Ignoring canceled subscription ${sub.id}: no matching user (account deleted?)`);
+      return;
+    }
+    throw new Error(`No user found for Stripe customer ${customerId}`);
+  }
 
   const { data: existing, error: lookupError } = await db
     .from("subscriptions")
@@ -57,7 +65,14 @@ async function syncSubscription(sub: Stripe.Subscription, fallbackPlanId?: strin
   const { error } = await db
     .from("subscriptions")
     .upsert({ user_id: resolvedUserId, ...row }, { onConflict: "user_id" });
-  if (error) throw new Error(error.message);
+  if (error) {
+    // 23503 = foreign key violation: the user (from metadata) was deleted. Nothing to update.
+    if (error.code === "23503") {
+      console.log(`Ignoring event for subscription ${sub.id}: user no longer exists`);
+      return;
+    }
+    throw new Error(error.message);
+  }
 }
 
 export async function POST(req: NextRequest) {

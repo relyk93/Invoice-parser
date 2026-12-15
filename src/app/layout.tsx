@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
 import "./globals.css";
 
@@ -9,6 +9,8 @@ export const metadata: Metadata = {
   description:
     "Upload a PDF or image invoice and get clean structured data in seconds. Powered by AI.",
 };
+
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#2563eb" };
 
 export default function RootLayout({
   children,

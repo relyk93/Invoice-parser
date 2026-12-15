@@ -1,10 +1,11 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
-import { isPlanId } from "@/lib/subscription";
+import { isPlanId, safeNext } from "@/lib/subscription";
+import { isNativeIOS } from "@/lib/iap";
 
 type Mode = "signin" | "signup" | "forgot" | "reset";
 
@@ -24,6 +25,9 @@ function AuthForm() {
   const rawPlan = params.get("plan");
   const plan = isPlanId(rawPlan) ? rawPlan : null;
 
+  const nextPath = safeNext(params.get("next"));
+  const [native, setNative] = useState(false);
+  useEffect(() => setNative(isNativeIOS()), []);
   const [mode, setMode] = useState<Mode>(params.get("reset") ? "reset" : "signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -36,7 +40,16 @@ function AuthForm() {
 
   function continueAfterAuth() {
     // Full navigation so the server sees the fresh session cookie and Stripe can redirect.
-    window.location.href = plan ? `/api/stripe/checkout?plan=${plan}` : "/dashboard";
+    window.location.href = plan ? `/api/stripe/checkout?plan=${plan}` : nextPath;
+  }
+
+  async function signInWithProvider(provider: "google" | "apple") {
+    setError(null);
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo: `${window.location.origin}/api/auth/callback?${plan ? `plan=${plan}` : `next=${encodeURIComponent(nextPath)}`}` },
+    });
+    if (error) setError(error.message);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -46,7 +59,7 @@ function AuthForm() {
 
     try {
       if (mode === "signup") {
-        const callback = `${origin}/api/auth/callback${plan ? `?plan=${plan}` : ""}`;
+        const callback = `${origin}/api/auth/callback?${plan ? `plan=${plan}` : `next=${encodeURIComponent(nextPath)}`}`;
         const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: callback } });
         if (error) { setError(error.message); return; }
         if (data.session) { continueAfterAuth(); return; } // email confirmation is off
@@ -104,6 +117,18 @@ function AuthForm() {
         <p style={{ margin: 0, padding: "10px 14px", borderRadius: 14, background: "var(--accent-light)", color: "var(--accent)", fontSize: 13, fontWeight: 700, textAlign: "center" }}>
           Next up: checkout for the {plan === "pro" ? "Pro" : "Starter"} plan
         </p>
+      )}
+
+      {(mode === "signin" || mode === "signup") && (
+        <>
+          {!native && <button type="button" onClick={() => signInWithProvider("google")} style={{ width: "100%", padding: "13px", borderRadius: 999, border: "1.5px solid var(--border)", background: "var(--surface)", color: "var(--text)", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
+            Continue with Google
+          </button>}
+          <button type="button" onClick={() => signInWithProvider("apple")} style={{ width: "100%", padding: "13px", borderRadius: 999, border: "1.5px solid #000", background: "#000", color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
+            <span aria-hidden="true">&#63743;</span> Continue with Apple
+          </button>
+          <p style={{ textAlign: "center", margin: 0, fontSize: 12, color: "var(--muted)" }}>or use email</p>
+        </>
       )}
 
       {mode !== "reset" && (
