@@ -20,6 +20,7 @@ function Dashboard() {
   const router = useRouter();
   const params = useSearchParams();
   const justSubscribed = params.get("success") === "true";
+  const emailStatus = params.get("email");
 
   const [history, setHistory] = useState<ParseResult[]>([]);
   const [selected, setSelected] = useState<ParseResult | null>(null);
@@ -170,6 +171,12 @@ function Dashboard() {
         {justSubscribed && (
           <div role="status" style={{ padding: "14px 20px", borderRadius: 16, background: isActive ? "#f0fdf4" : "#eff6ff", border: `1.5px solid ${isActive ? "#86efac" : "#bfdbfe"}`, color: isActive ? "#15803d" : "#1d4ed8", fontSize: 14, fontWeight: 700 }}>
             {isActive ? "✓ Subscription activated — you're all set!" : "Payment received — activating your subscription…"}
+          </div>
+        )}
+
+        {emailStatus && (
+          <div role={emailStatus === "verified" ? "status" : "alert"} style={{ padding: "14px 20px", borderRadius: 16, background: emailStatus === "verified" ? "#f0fdf4" : "#fef2f2", border: `1.5px solid ${emailStatus === "verified" ? "#86efac" : "#fecaca"}`, color: emailStatus === "verified" ? "#15803d" : "#b91c1c", fontSize: 14, fontWeight: 700 }}>
+            {emailStatus === "verified" ? "✓ Email confirmed — parsed invoices will be sent there." : "That confirmation link is invalid or expired. Request a new one under Automations."}
           </div>
         )}
 

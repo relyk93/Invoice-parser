@@ -120,3 +120,20 @@ test("email html escapes untrusted document text", () => {
   assert.ok(!html.includes("<b>x</b>"));
   assert.equal(escapeHtml(`&<>"'`), "&amp;&lt;&gt;&quot;&#39;");
 });
+
+import { isPrivateRelay, isValidEmail, recipientFor } from "../src/lib/email";
+
+test("apple relay detection and recipient selection", () => {
+  assert.ok(isPrivateRelay("abc123@privaterelay.appleid.com"));
+  assert.ok(!isPrivateRelay("me@icloud.com"));
+  assert.equal(recipientFor("abc@privaterelay.appleid.com", null), null);
+  assert.equal(recipientFor("abc@privaterelay.appleid.com", { email_to: "real@x.com", email_to_verified: false }), null);
+  assert.equal(recipientFor("abc@privaterelay.appleid.com", { email_to: "real@x.com", email_to_verified: true }), "real@x.com");
+  assert.equal(recipientFor("me@gmail.com", null), "me@gmail.com");
+  assert.equal(recipientFor("me@gmail.com", { email_to: "work@x.com", email_to_verified: true }), "work@x.com");
+});
+
+test("isValidEmail rejects header-injection and junk", () => {
+  assert.ok(isValidEmail("a@b.co"));
+  for (const bad of ["a@b", "a b@c.com", "a@b.com\r\nBcc: x@y.com", "a@b.com,c@d.com", "<a@b.com>", ""]) assert.ok(!isValidEmail(bad), bad);
+});

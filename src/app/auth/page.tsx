@@ -4,7 +4,7 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
-import { isPlanId } from "@/lib/subscription";
+import { isPlanId, safeNext } from "@/lib/subscription";
 
 type Mode = "signin" | "signup" | "forgot" | "reset";
 
@@ -24,6 +24,7 @@ function AuthForm() {
   const rawPlan = params.get("plan");
   const plan = isPlanId(rawPlan) ? rawPlan : null;
 
+  const nextPath = safeNext(params.get("next"));
   const [mode, setMode] = useState<Mode>(params.get("reset") ? "reset" : "signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -36,14 +37,14 @@ function AuthForm() {
 
   function continueAfterAuth() {
     // Full navigation so the server sees the fresh session cookie and Stripe can redirect.
-    window.location.href = plan ? `/api/stripe/checkout?plan=${plan}` : "/dashboard";
+    window.location.href = plan ? `/api/stripe/checkout?plan=${plan}` : nextPath;
   }
 
   async function signInWithProvider(provider: "google" | "apple") {
     setError(null);
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
-      options: { redirectTo: `${window.location.origin}/api/auth/callback${plan ? `?plan=${plan}` : ""}` },
+      options: { redirectTo: `${window.location.origin}/api/auth/callback?${plan ? `plan=${plan}` : `next=${encodeURIComponent(nextPath)}`}` },
     });
     if (error) setError(error.message);
   }
@@ -55,7 +56,7 @@ function AuthForm() {
 
     try {
       if (mode === "signup") {
-        const callback = `${origin}/api/auth/callback${plan ? `?plan=${plan}` : ""}`;
+        const callback = `${origin}/api/auth/callback?${plan ? `plan=${plan}` : `next=${encodeURIComponent(nextPath)}`}`;
         const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: callback } });
         if (error) { setError(error.message); return; }
         if (data.session) { continueAfterAuth(); return; } // email confirmation is off

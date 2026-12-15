@@ -4,7 +4,7 @@ import { routeHandlerClient } from "@/lib/supabase-server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { releaseReservation, reserveParse } from "@/lib/usage";
 import { deliverWebhook } from "@/lib/webhook";
-import { sendParsedEmail } from "@/lib/email";
+import { recipientFor, sendParsedEmail } from "@/lib/email";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -87,10 +87,12 @@ export async function POST(req: NextRequest) {
   // Fire the user's webhook (Zapier etc.) after the response is sent.
   after(async () => {
     const { data: settings } = await supabaseAdmin()
-      .from("user_settings").select("webhook_url, webhook_secret, email_results").eq("user_id", user.id).maybeSingle();
+      .from("user_settings").select("webhook_url, webhook_secret, email_results, email_to, email_to_verified").eq("user_id", user.id).maybeSingle();
     // Independent deliveries: a slow SMTP server must not delay the webhook (or vice versa).
     await Promise.allSettled([
-      settings?.email_results && user.email ? sendParsedEmail(user.email, file.name, result) : null,
+      settings?.email_results && recipientFor(user.email, settings)
+        ? sendParsedEmail(recipientFor(user.email, settings)!, file.name, result)
+        : null,
       settings?.webhook_url && settings.webhook_secret
         ? deliverWebhook(settings.webhook_url, settings.webhook_secret, "invoice.parsed", {
             id: saved.id, fileName: file.name, parsedAt: saved.parsed_at, invoice: result,

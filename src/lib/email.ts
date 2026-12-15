@@ -17,6 +17,26 @@ export function isEmailConfigured(): boolean {
   return !!(process.env.EMAIL_USER && process.env.EMAIL_APP_PASSWORD);
 }
 
+/** Apple "Hide My Email" relay addresses only accept mail from senders registered with Apple. */
+export function isPrivateRelay(email: string | null | undefined): boolean {
+  return !!email && /@privaterelay\.appleid\.com$/i.test(email.trim());
+}
+
+const EMAIL_RE = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]{2,}$/;
+export function isValidEmail(email: string): boolean {
+  return email.length <= 254 && EMAIL_RE.test(email);
+}
+
+/** Where result emails go: a verified custom address, else the account email (unless it's an Apple relay). */
+export function recipientFor(
+  accountEmail: string | null | undefined,
+  s: { email_to?: string | null; email_to_verified?: boolean | null } | null | undefined
+): string | null {
+  if (s?.email_to && s.email_to_verified) return s.email_to;
+  if (accountEmail && !isPrivateRelay(accountEmail)) return accountEmail;
+  return null;
+}
+
 export function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
@@ -41,18 +61,38 @@ ${items ? `<table style="border-collapse:collapse;font-size:13px;margin-top:16px
 }
 
 let transporter: Transporter | null = null;
+function getTransporter() {
+  transporter ??= nodemailer.createTransport({
+    ...provider(),
+    connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 15_000,
+    auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_APP_PASSWORD },
+  });
+  return transporter;
+}
+
+/** Ask the owner of an address to confirm they want InvoiceAI results sent there. */
+export async function sendVerificationEmail(to: string, link: string): Promise<boolean> {
+  if (!isEmailConfigured()) return false;
+  try {
+    await getTransporter().sendMail({
+      from: `InvoiceAI <${process.env.EMAIL_USER}>`,
+      to,
+      subject: "Confirm your email for InvoiceAI results",
+      html: `<div style="font-family:system-ui,sans-serif"><p>Someone asked InvoiceAI to email parsed invoices to this address.</p><p><a href="${escapeHtml(link)}">Confirm this address</a></p><p style="color:#64748b;font-size:12px">The link expires in 1 hour. If this wasn't you, ignore this email and nothing will be sent.</p></div>`,
+    });
+    return true;
+  } catch (err) {
+    console.error("Verification email failed:", err instanceof Error ? err.message : err);
+    return false;
+  }
+}
 
 /** Send the parsed result to the user's own address. Never throws; returns success. */
 export async function sendParsedEmail(to: string, fileName: string, data: ParsedInvoice): Promise<boolean> {
   if (!isEmailConfigured()) return false;
   try {
-    transporter ??= nodemailer.createTransport({
-      ...provider(),
-      connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 15_000,
-      auth: { user: process.env.EMAIL_USER, pass: process.env.EMAIL_APP_PASSWORD },
-    });
     const subjectName = (data.vendorName || fileName).replace(/[\r\n]+/g, " ").slice(0, 80);
-    await transporter.sendMail({
+    await getTransporter().sendMail({
       from: `InvoiceAI <${process.env.EMAIL_USER}>`,
       to,
       subject: `Parsed: ${subjectName}${data.total != null ? ` — ${formatMoney(data.total, data.currency)}` : ""}`,

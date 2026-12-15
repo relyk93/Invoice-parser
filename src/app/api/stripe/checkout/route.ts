@@ -4,6 +4,7 @@ import { routeHandlerClient } from "@/lib/supabase-server";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { PLANS } from "@/lib/plans";
 import { accessState, isPlanId } from "@/lib/subscription";
+import { isPrivateRelay } from "@/lib/email";
 
 export const runtime = "nodejs";
 
@@ -48,7 +49,10 @@ export async function GET(req: NextRequest) {
 
   let customerId = sub?.stripe_customer_id as string | undefined;
   if (!customerId) {
-    const customer = await stripe.customers.create({ email: user.email, metadata: { userId: user.id } });
+    const customer = await stripe.customers.create({
+      // Apple "Hide My Email" relay addresses often can't receive receipts: let Checkout ask for a real one.
+      email: isPrivateRelay(user.email) ? undefined : user.email,
+      metadata: { userId: user.id } });
     customerId = customer.id;
     await db
       .from("subscriptions")
