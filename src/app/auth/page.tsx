@@ -39,10 +39,10 @@ function AuthForm() {
     window.location.href = plan ? `/api/stripe/checkout?plan=${plan}` : "/dashboard";
   }
 
-  async function signInWithGoogle() {
+  async function signInWithProvider(provider: "google" | "apple") {
     setError(null);
     const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
+      provider,
       options: { redirectTo: `${window.location.origin}/api/auth/callback${plan ? `?plan=${plan}` : ""}` },
     });
     if (error) setError(error.message);
@@ -117,8 +117,11 @@ function AuthForm() {
 
       {(mode === "signin" || mode === "signup") && (
         <>
-          <button type="button" onClick={signInWithGoogle} style={{ width: "100%", padding: "13px", borderRadius: 999, border: "1.5px solid var(--border)", background: "var(--surface)", color: "var(--text)", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
+          <button type="button" onClick={() => signInWithProvider("google")} style={{ width: "100%", padding: "13px", borderRadius: 999, border: "1.5px solid var(--border)", background: "var(--surface)", color: "var(--text)", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
             Continue with Google
+          </button>
+          <button type="button" onClick={() => signInWithProvider("apple")} style={{ width: "100%", padding: "13px", borderRadius: 999, border: "1.5px solid #000", background: "#000", color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
+            <span aria-hidden="true">&#63743;</span> Continue with Apple
           </button>
           <p style={{ textAlign: "center", margin: 0, fontSize: 12, color: "var(--muted)" }}>or use email</p>
         </>

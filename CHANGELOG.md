@@ -7,7 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Added
-- Excel (.xlsx) export, Google sign-in, signed webhook trigger (Zapier/Make/n8n) with SSRF protection, opt-in email of each parsed invoice via Gmail or iCloud SMTP; migrations `003`, `004`
+- Excel (.xlsx) export, Google and Apple sign-in, signed webhook trigger (Zapier/Make/n8n) with SSRF protection, opt-in email of each parsed invoice via Gmail or iCloud SMTP; migrations `003`, `004`
 - Upload and parse directly from the dashboard; usage meter with per-plan quota
 - Password reset; selected plan now survives sign-up, email confirmation and sign-in
 - Copy-to-clipboard (TSV) for spreadsheets; Excel-safe CSV (UTF-8 BOM, formula-injection safe)
