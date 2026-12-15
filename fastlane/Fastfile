@@ -1,0 +1,57 @@
+require "shellwords"
+
+default_platform(:ios)
+
+REPO_ROOT = File.expand_path("..", __dir__)
+XCODEPROJ = File.join(REPO_ROOT, "ios", "App", "App.xcodeproj")
+
+platform :ios do
+  desc "Build the iOS app and upload it to TestFlight (run scripts/ios-preflight.sh first)"
+  lane :beta do
+    key_path = File.expand_path(ENV.fetch("ASC_KEY_PATH"))
+    UI.user_error!("App Store Connect API key not found at #{key_path}") unless File.exist?(key_path)
+    team_id = ENV.fetch("APPLE_TEAM_ID")
+    UI.user_error!("CAP_SERVER_URL must be your https production URL") unless ENV.fetch("CAP_SERVER_URL", "").start_with?("https://")
+
+    api_key = app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_filepath: key_path,
+      in_house: false
+    )
+
+    # Copy the web config + plugins into the native project.
+    sh("cd #{Shellwords.escape(REPO_ROOT)} && npm run ios:sync")
+
+    # Unique, increasing build number for every upload (TestFlight rejects duplicates).
+    build_number = Time.now.utc.strftime("%y%m%d%H%M")
+
+    # Automatic signing, authenticated with the API key so no Apple ID password is needed.
+    signing_args = [
+      "-allowProvisioningUpdates",
+      "-authenticationKeyPath #{Shellwords.escape(key_path)}",
+      "-authenticationKeyID #{ENV.fetch('ASC_KEY_ID')}",
+      "-authenticationKeyIssuerID #{ENV.fetch('ASC_ISSUER_ID')}",
+      "CURRENT_PROJECT_VERSION=#{build_number}",
+      "DEVELOPMENT_TEAM=#{team_id}"
+    ].join(" ")
+
+    build_app(
+      project: XCODEPROJ,
+      scheme: "App",
+      configuration: "Release",
+      export_method: "app-store",
+      output_directory: File.join(REPO_ROOT, "build", "ios"),
+      clean: true,
+      xcargs: signing_args
+    )
+
+    upload_to_testflight(
+      api_key: api_key,
+      skip_waiting_for_build_processing: true,
+      ipa: lane_context[SharedValues::IPA_OUTPUT_PATH]
+    )
+
+    UI.success("Build #{build_number} uploaded. It appears in TestFlight after Apple finishes processing (about 10-30 min).")
+  end
+end

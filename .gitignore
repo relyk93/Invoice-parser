@@ -35,3 +35,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# iOS release
+.env.ios
+build/
+*.ipa
+*.p8
+fastlane/report.xml
+fastlane/test_output/

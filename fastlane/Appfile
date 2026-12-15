@@ -1,0 +1,2 @@
+app_identifier(ENV["CAP_APP_ID"] || "app.invoiceai.parser")
+team_id(ENV["APPLE_TEAM_ID"]) if ENV["APPLE_TEAM_ID"]
