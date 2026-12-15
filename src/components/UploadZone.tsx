@@ -6,7 +6,10 @@ import { useDropzone } from "react-dropzone";
 interface Props {
   onFile: (file: File) => void;
   loading: boolean;
+  disabled?: boolean;
 }
+
+const MAX_BYTES = 4 * 1024 * 1024;
 
 const ACCEPTED = {
   "application/pdf": [".pdf"],
@@ -15,26 +18,30 @@ const ACCEPTED = {
   "image/webp": [".webp"],
 };
 
-export default function UploadZone({ onFile, loading }: Props) {
+export default function UploadZone({ onFile, loading, disabled }: Props) {
   const onDrop = useCallback((accepted: File[]) => { if (accepted[0]) onFile(accepted[0]); }, [onFile]);
 
-  const { getRootProps, getInputProps, isDragActive } = useDropzone({
-    onDrop, accept: ACCEPTED, multiple: false, disabled: loading,
+  const { getRootProps, getInputProps, isDragActive, fileRejections } = useDropzone({
+    onDrop, accept: ACCEPTED, multiple: false, disabled: loading || disabled, maxSize: MAX_BYTES,
   });
+  const rejection = fileRejections[0]?.errors[0];
+  const rejectionMessage = rejection
+    ? rejection.code === "file-too-large" ? "That file is over 4 MB." : "Unsupported file. Use PDF, JPG, PNG or WebP."
+    : null;
 
   return (
     <div
-      {...getRootProps()}
+      {...getRootProps({ "aria-label": "Upload an invoice: drop a file or press Enter to browse", "aria-busy": loading, "aria-disabled": loading || disabled })}
       style={{
         borderRadius: 20,
         border: `2px dashed ${isDragActive ? "var(--accent)" : "var(--border)"}`,
         padding: "40px 24px",
         textAlign: "center",
-        cursor: loading ? "not-allowed" : "pointer",
+        cursor: loading || disabled ? "not-allowed" : "pointer",
         background: isDragActive ? "var(--accent-light)" : "var(--bg)",
         transition: "all 0.2s ease",
         transform: isDragActive ? "scale(1.01)" : "scale(1)",
-        opacity: loading ? 0.7 : 1,
+        opacity: loading || disabled ? 0.7 : 1,
       }}
     >
       <input {...getInputProps()} />
@@ -43,7 +50,7 @@ export default function UploadZone({ onFile, loading }: Props) {
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 16 }}>
           <div style={{ width: 48, height: 48, borderRadius: "50%", border: "3px solid var(--border)", borderTopColor: "var(--accent)", animation: "spin 0.8s linear infinite" }} />
           <div>
-            <p style={{ fontWeight: 700, color: "var(--text)", margin: 0 }}>Extracting data…</p>
+            <p role="status" style={{ fontWeight: 700, color: "var(--text)", margin: 0 }}>Extracting data…</p>
             <p style={{ fontSize: 13, color: "var(--muted)", margin: "4px 0 0" }}>Claude AI is reading your invoice</p>
           </div>
           <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
@@ -60,7 +67,8 @@ export default function UploadZone({ onFile, loading }: Props) {
             <p style={{ fontWeight: 800, fontSize: "1.05rem", color: "var(--text)", margin: 0 }}>
               {isDragActive ? "Drop it!" : "Drop your invoice here"}
             </p>
-            <p style={{ fontSize: 13, color: "var(--muted)", margin: "4px 0 0" }}>PDF, JPG, PNG or WebP · max 10 MB</p>
+            <p style={{ fontSize: 13, color: "var(--muted)", margin: "4px 0 0" }}>PDF, JPG, PNG or WebP · max 4 MB</p>
+            {rejectionMessage && <p role="alert" style={{ fontSize: 13, color: "#b91c1c", fontWeight: 700, margin: "8px 0 0" }}>{rejectionMessage}</p>}
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", maxWidth: 240 }}>
@@ -71,6 +79,7 @@ export default function UploadZone({ onFile, loading }: Props) {
 
           <button
             type="button"
+            tabIndex={-1}
             style={{ padding: "10px 28px", borderRadius: 999, fontWeight: 700, fontSize: 14, color: "#fff", background: "var(--accent)", border: "none", cursor: "pointer", boxShadow: "var(--btn-shadow)" }}
           >
             Browse files

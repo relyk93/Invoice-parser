@@ -6,6 +6,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- Upload and parse directly from the dashboard; usage meter with per-plan quota
+- Password reset; selected plan now survives sign-up, email confirmation and sign-in
+- Copy-to-clipboard (TSV) for spreadsheets; Excel-safe CSV (UTF-8 BOM, formula-injection safe)
+- History search and delete; server-side usage ledger so deleting history never resets quota
+- Billing states: past due, canceled, scheduled cancellation, post-checkout activation polling
+- Unit tests (`npm test`), ESLint config, migration `002`
+
+### Fixed
+- Production build failed on a type error
+- JPG/PNG/WebP uploads were sent to Claude as the wrong content type
+- Long invoices were truncated (token limit); malformed or partial model output crashed the UI
+- Stripe webhook now syncs plan changes made in the billing portal, payment failures, and returns 5xx on DB errors so Stripe retries
+- Quota can no longer be exceeded by concurrent uploads; failed parses don't consume quota
+- Open redirect in the auth callback; upload limit lowered to 4 MB to fit Vercel's request cap
+- Upgraded Next.js to a patched 15.5.x release
+
+### Removed
+- Claim of Google OAuth support (not implemented)
+
 ### Planned
 - Email delivery of parsed results
 - QuickBooks / Xero export integration
@@ -20,6 +40,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Claude AI invoice parsing (PDF + image support)
 - Drag-and-drop upload zone
 - Structured results table with CSV export
-- Supabase auth (email + Google OAuth)
+- Supabase auth (email + password)
 - Stripe subscription billing (Starter + Pro plans)
 - User dashboard with parse history

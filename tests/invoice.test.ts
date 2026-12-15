@@ -1,0 +1,98 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { parseAmount, normalizeInvoice, extractJson, safeCell, toCsv, toTsv, exportFileName, formatMoney } from "../src/lib/invoice";
+import { accessState, safeNext, startOfMonthUTC, isPlanId } from "../src/lib/subscription";
+
+test("normalizeInvoice survives garbage", () => {
+  const out = normalizeInvoice(null);
+  assert.deepEqual(out.lineItems, []);
+  assert.equal(out.total, null);
+  assert.equal(normalizeInvoice({ lineItems: "nope" }).lineItems.length, 0);
+});
+
+test("normalizeInvoice coerces numbers and strings", () => {
+  const out = normalizeInvoice({
+    vendorName: "  Acme  ", total: "$1,234.50", currency: "usd", tax: NaN,
+    lineItems: [{ description: "Widget", quantity: "2", unitPrice: "10.00", total: 20 }, null, 5],
+  });
+  assert.equal(out.vendorName, "Acme");
+  assert.equal(out.total, 1234.5);
+  assert.equal(out.currency, "USD");
+  assert.equal(out.tax, null);
+  assert.equal(out.lineItems.length, 1);
+  assert.equal(out.lineItems[0].quantity, 2);
+});
+
+test("extractJson handles fences and rejects prose", () => {
+  assert.deepEqual(extractJson('```json\n{"a":1}\n```'), { a: 1 });
+  assert.throws(() => extractJson("sorry, no"));
+});
+
+test("safeCell blocks formula injection", () => {
+  for (const s of ["=1+1", "+cmd", "-2", "@SUM(A1)"]) assert.equal(safeCell(s), `'${s}`);
+  assert.equal(safeCell("Acme"), "Acme");
+});
+
+test("exports neutralise formulas in dates and currency but preserve negative numbers", () => {
+  const data = normalizeInvoice({ invoiceDate: "=1+1", dueDate: "+2", currency: "=3", total: -4 });
+  assert.ok(toCsv(data).includes(`"'=1+1","'+2","'=3"`));
+  assert.deepEqual(toTsv(data).split("\n")[1].split("\t").slice(2, 8), ["'=1+1", "'+2", "'=3", "", "", "-4"]);
+});
+
+test("csv has BOM, escapes quotes, neutralises formulas", () => {
+  const data = normalizeInvoice({ vendorName: '=HYPERLINK("x")', lineItems: [{ description: 'He said "hi"', total: 5 }] });
+  const csv = toCsv(data);
+  assert.ok(csv.startsWith("﻿"));
+  assert.ok(csv.includes(`"'=HYPERLINK(""x"")"`));
+  assert.ok(csv.includes('"He said ""hi"""'));
+});
+
+test("tsv strips tabs/newlines inside cells", () => {
+  const tsv = toTsv(normalizeInvoice({ notes: "a\tb\nc", lineItems: [] }));
+  assert.ok(!/a\tb/.test(tsv));
+});
+
+test("exportFileName is filesystem safe", () => {
+  assert.equal(exportFileName(normalizeInvoice({ vendorName: "Acme & Co.", invoiceNumber: "INV/001" })), "acme-co-inv-001.csv");
+  assert.equal(exportFileName(normalizeInvoice({})), "invoice.csv");
+});
+
+test("formatMoney", () => {
+  assert.equal(formatMoney(1234.5, "usd"), "$1,234.50");
+  assert.equal(formatMoney(null, "USD"), "—");
+  assert.equal(formatMoney(5, "CHF"), "CHF 5.00");
+});
+
+test("accessState maps Stripe statuses", () => {
+  assert.equal(accessState("active"), "active");
+  assert.equal(accessState("trialing"), "active");
+  assert.equal(accessState("past_due"), "past_due");
+  assert.equal(accessState("canceled"), "canceled");
+  assert.equal(accessState("inactive"), "none");
+  assert.equal(accessState(null), "none");
+});
+
+test("safeNext blocks open redirects", () => {
+  assert.equal(safeNext("/dashboard?x=1"), "/dashboard?x=1");
+  assert.equal(safeNext("//evil.com"), "/dashboard");
+  assert.equal(safeNext("https://evil.com"), "/dashboard");
+  assert.equal(safeNext("/\\evil.com"), "/dashboard");
+  assert.equal(safeNext(null), "/dashboard");
+});
+
+test("startOfMonthUTC and isPlanId", () => {
+  assert.equal(startOfMonthUTC(new Date("2026-12-14T10:00:00Z")).toISOString(), "2026-12-01T00:00:00.000Z");
+  assert.ok(isPlanId("pro"));
+  assert.ok(!isPlanId("enterprise"));
+});
+
+test("parseAmount handles locales and refuses to guess", () => {
+  assert.equal(parseAmount("$1,234.50"), 1234.5);
+  assert.equal(parseAmount("€1.234,56"), 1234.56);
+  assert.equal(parseAmount("12,50"), 12.5);
+  assert.equal(parseAmount("1,234"), 1234);
+  assert.equal(parseAmount("(100.00)"), -100);
+  assert.equal(parseAmount("-5.25"), -5.25);
+  assert.equal(parseAmount("1,23,45"), null);
+  assert.equal(parseAmount("n/a"), null);
+});

@@ -9,14 +9,18 @@ export async function middleware(req: NextRequest) {
   // Refresh session so cookies stay valid
   const { data: { session } } = await supabase.auth.getSession();
 
-  const { pathname } = req.nextUrl;
+  const { pathname, searchParams } = req.nextUrl;
 
   if (pathname.startsWith("/dashboard") && !session) {
     return NextResponse.redirect(new URL("/auth", req.url));
   }
 
-  if (pathname === "/auth" && session) {
-    return NextResponse.redirect(new URL("/dashboard", req.url));
+  // Signed-in users skip the sign-in form, except when finishing a password reset
+  // or arriving from a pricing button (the form forwards them to checkout).
+  if (pathname === "/auth" && session && !searchParams.has("reset")) {
+    const plan = searchParams.get("plan");
+    const target = plan === "starter" || plan === "pro" ? `/api/stripe/checkout?plan=${plan}` : "/dashboard";
+    return NextResponse.redirect(new URL(target, req.url));
   }
 
   return res;

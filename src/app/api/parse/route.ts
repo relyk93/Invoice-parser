@@ -1,83 +1,86 @@
 import { NextRequest, NextResponse } from "next/server";
-import { parseInvoiceFromBase64 } from "@/lib/anthropic";
+import { ExtractionError, parseInvoiceFromBase64, type SupportedMediaType } from "@/lib/anthropic";
 import { routeHandlerClient } from "@/lib/supabase-server";
-import { supabaseAdmin } from "@/lib/supabase";
-import { canParse } from "@/lib/usage";
+import { supabaseAdmin } from "@/lib/supabase-admin";
+import { releaseReservation, reserveParse } from "@/lib/usage";
 
-const MAX_BYTES = 10 * 1024 * 1024;
+export const runtime = "nodejs";
+export const maxDuration = 60;
 
-const MEDIA_TYPES = new Map([
-  ["application/pdf", "application/pdf"],
-  ["image/jpeg", "image/jpeg"],
-  ["image/jpg", "image/jpeg"],
-  ["image/png", "image/png"],
-  ["image/webp", "image/webp"],
-] as const);
+// Vercel serverless request bodies are capped at 4.5 MB, so stay safely under it.
+const MAX_BYTES = 4 * 1024 * 1024;
 
-type SupportedMediaType = "application/pdf" | "image/jpeg" | "image/png" | "image/webp";
+function detectType(bytes: Uint8Array): SupportedMediaType | null {
+  const ascii = (s: number, e: number) => String.fromCharCode(...bytes.slice(s, e));
+  if (ascii(0, 5) === "%PDF-") return "application/pdf";
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (bytes[0] === 0x89 && ascii(1, 4) === "PNG") return "image/png";
+  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "image/webp";
+  return null;
+}
 
 export async function POST(req: NextRequest) {
-  // Auth check
   const supabase = routeHandlerClient();
   const { data: { user } } = await supabase.auth.getUser();
-
   if (!user) {
     return NextResponse.json({ error: "Please sign in to parse invoices." }, { status: 401 });
   }
 
-  // Quota check
-  const { allowed, reason } = await canParse(user.id);
-  if (!allowed) {
-    return NextResponse.json({ error: reason }, { status: 402 });
-  }
-
-  // File validation
   let formData: FormData;
   try {
     formData = await req.formData();
   } catch {
-    return NextResponse.json({ error: "Invalid form data" }, { status: 400 });
+    return NextResponse.json({ error: "Invalid upload. Please try again." }, { status: 400 });
   }
 
   const file = formData.get("file");
   if (!(file instanceof File)) {
-    return NextResponse.json({ error: "No file provided" }, { status: 400 });
+    return NextResponse.json({ error: "No file provided." }, { status: 400 });
   }
-
+  if (file.size === 0) {
+    return NextResponse.json({ error: "That file is empty." }, { status: 400 });
+  }
   if (file.size > MAX_BYTES) {
-    return NextResponse.json({ error: "File exceeds 10 MB limit" }, { status: 413 });
+    return NextResponse.json({ error: "File exceeds the 4 MB limit." }, { status: 413 });
   }
 
-  const rawType = file.type.toLowerCase();
-  const mediaType = MEDIA_TYPES.get(rawType as keyof typeof MEDIA_TYPES) as
-    | SupportedMediaType
-    | undefined;
-
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  // Trust the file's actual bytes, not the browser-reported MIME type.
+  const mediaType = detectType(bytes);
   if (!mediaType) {
     return NextResponse.json(
-      { error: "Unsupported file type. Use PDF, JPG, PNG, or WebP." },
+      { error: "Unsupported or corrupted file. Use PDF, JPG, PNG, or WebP." },
       { status: 415 }
     );
   }
 
-  const buffer = await file.arrayBuffer();
-  const base64 = Buffer.from(buffer).toString("base64");
-
-  // Parse with Claude
-  let result;
-  try {
-    result = await parseInvoiceFromBase64(base64, mediaType);
-  } catch (err) {
-    console.error("Parse error:", err);
-    return NextResponse.json({ error: "Failed to extract invoice data" }, { status: 500 });
+  const reservation = await reserveParse(user.id);
+  if (!reservation.allowed) {
+    return NextResponse.json({ error: reservation.reason }, { status: reservation.status });
   }
 
-  // Save to DB
-  await supabaseAdmin().from("parse_results").insert({
-    user_id: user.id,
-    file_name: file.name,
-    data: result,
-  });
+  let result;
+  try {
+    result = await parseInvoiceFromBase64(Buffer.from(bytes).toString("base64"), mediaType);
+  } catch (err) {
+    console.error("Parse error:", err);
+    await releaseReservation(reservation.reservationId); // failed parses don't cost quota
+    const message =
+      err instanceof ExtractionError ? err.message : "We couldn't process that file. Please try again.";
+    return NextResponse.json({ error: message }, { status: err instanceof ExtractionError ? 422 : 502 });
+  }
 
-  return NextResponse.json({ result });
+  const { data: saved, error: saveError } = await supabaseAdmin()
+    .from("parse_results")
+    .insert({ user_id: user.id, file_name: file.name.slice(0, 255), data: result })
+    .select("id, parsed_at")
+    .single();
+
+  if (saveError) {
+    // Still hand the user their data; they just won't see it in history.
+    console.error("Failed to save parse result:", saveError);
+    return NextResponse.json({ result, saved: false });
+  }
+
+  return NextResponse.json({ result, saved: true, id: saved.id, fileName: file.name, parsedAt: saved.parsed_at });
 }

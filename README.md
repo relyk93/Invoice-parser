@@ -10,7 +10,7 @@ Users upload PDF or image invoices/receipts. The app uses Claude AI to extract:
 - Subtotal, tax, and total amounts
 - Payment terms and due dates
 
-Results are displayed in a clean table and can be exported as CSV or copied to a spreadsheet.
+Results are displayed in a clean table and can be exported as CSV or copied to a spreadsheet. Parses are saved to a searchable history.
 
 ## Tech Stack
 
@@ -51,7 +51,19 @@ cp .env.example .env.local
 npm run dev
 ```
 
+Apply the SQL in `supabase/migrations/` (in order) in the Supabase SQL editor, and point a Stripe
+webhook at `/api/stripe/webhook` for: `checkout.session.completed`, `customer.subscription.created|updated|deleted`,
+`invoice.paid`, `invoice.payment_failed`. Enable the Stripe customer portal (plan switching + cancellation).
+
 Open [http://localhost:3000](http://localhost:3000).
+
+### Checks
+
+```bash
+npm run lint && npx tsc --noEmit && npm test && npm run build
+```
+
+Uploads are limited to 4 MB (Vercel's serverless request cap is 4.5 MB).
 
 ## Project Structure
 
