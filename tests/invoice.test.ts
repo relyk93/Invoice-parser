@@ -110,3 +110,13 @@ test("signPayload is deterministic and secret-dependent", () => {
   assert.equal(signPayload("a", "1", "{}"), signPayload("a", "1", "{}"));
   assert.notEqual(signPayload("a", "1", "{}"), signPayload("b", "1", "{}"));
 });
+
+import { buildEmailHtml, escapeHtml } from "../src/lib/email";
+
+test("email html escapes untrusted document text", () => {
+  const html = buildEmailHtml('<img src=x onerror=1>.pdf', normalizeInvoice({ vendorName: "<script>alert(1)</script>", lineItems: [{ description: '"><b>x</b>' }] }));
+  assert.ok(!html.includes("<script>"));
+  assert.ok(!html.includes("<img"));
+  assert.ok(!html.includes("<b>x</b>"));
+  assert.equal(escapeHtml(`&<>"'`), "&amp;&lt;&gt;&quot;&#39;");
+});

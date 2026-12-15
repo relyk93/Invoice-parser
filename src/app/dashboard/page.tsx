@@ -9,6 +9,7 @@ import { accessState } from "@/lib/subscription";
 import ParsePanel from "@/components/ParsePanel";
 import ResultTable from "@/components/ResultTable";
 import WebhookSettings from "@/components/WebhookSettings";
+import EmailSettings from "@/components/EmailSettings";
 import type { ParseResult, Subscription } from "@/types";
 
 const PAGE_SIZE = 50;
@@ -256,8 +257,8 @@ function Dashboard() {
 
         {isActive && (
           <details style={{ ...card, padding: "16px 24px" }}>
-            <summary style={{ cursor: "pointer", fontWeight: 800, fontSize: "1.05rem", color: "var(--text)" }}>Automations (Zapier / webhook)</summary>
-            <div style={{ marginTop: 14 }}><WebhookSettings /></div>
+            <summary style={{ cursor: "pointer", fontWeight: 800, fontSize: "1.05rem", color: "var(--text)" }}>Automations (email, Zapier / webhook)</summary>
+            <div style={{ marginTop: 14 }}><EmailSettings /><WebhookSettings /></div>
           </details>
         )}
 

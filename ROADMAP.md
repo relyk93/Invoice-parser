@@ -13,7 +13,7 @@
 ## v0.2 — Retention & Growth
 - [x] Parse history with search, paging and delete
 - [x] Google sign-in (enable the Google provider in Supabase)
-- [ ] Email results to inbox after parsing
+- [x] Email results to inbox after parsing (Gmail or iCloud SMTP)
 - [ ] One-click re-parse (needs original-file storage)
 
 ## v0.3 — Integrations
