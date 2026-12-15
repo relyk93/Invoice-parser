@@ -39,6 +39,15 @@ function AuthForm() {
     window.location.href = plan ? `/api/stripe/checkout?plan=${plan}` : "/dashboard";
   }
 
+  async function signInWithGoogle() {
+    setError(null);
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/api/auth/callback${plan ? `?plan=${plan}` : ""}` },
+    });
+    if (error) setError(error.message);
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true); setError(null); setInfo(null);
@@ -104,6 +113,15 @@ function AuthForm() {
         <p style={{ margin: 0, padding: "10px 14px", borderRadius: 14, background: "var(--accent-light)", color: "var(--accent)", fontSize: 13, fontWeight: 700, textAlign: "center" }}>
           Next up: checkout for the {plan === "pro" ? "Pro" : "Starter"} plan
         </p>
+      )}
+
+      {(mode === "signin" || mode === "signup") && (
+        <>
+          <button type="button" onClick={signInWithGoogle} style={{ width: "100%", padding: "13px", borderRadius: 999, border: "1.5px solid var(--border)", background: "var(--surface)", color: "var(--text)", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
+            Continue with Google
+          </button>
+          <p style={{ textAlign: "center", margin: 0, fontSize: 12, color: "var(--muted)" }}>or use email</p>
+        </>
       )}
 
       {mode !== "reset" && (

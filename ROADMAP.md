@@ -12,13 +12,13 @@
 
 ## v0.2 — Retention & Growth
 - [x] Parse history with search, paging and delete
-- [ ] Google sign-in
+- [x] Google sign-in (enable the Google provider in Supabase)
 - [ ] Email results to inbox after parsing
 - [ ] One-click re-parse (needs original-file storage)
 
 ## v0.3 — Integrations
-- [ ] Excel (.xlsx) export
-- [ ] Zapier / webhook trigger on parse complete
+- [x] Excel (.xlsx) export
+- [x] Zapier / webhook trigger on parse complete
 - [ ] Google Sheets direct push
 - [ ] QuickBooks Online export
 

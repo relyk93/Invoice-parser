@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { ParsedInvoice } from "@/types";
+import { downloadXlsx } from "@/lib/xlsx";
 import { exportFileName, formatMoney as fmt, toCsv, toTsv } from "@/lib/invoice";
 
 interface Props { data: ParsedInvoice; }
@@ -48,7 +49,8 @@ export default function ResultTable({ data }: Props) {
           <button type="button" onClick={copyForSheets} style={pill} aria-live="polite">
             {copied === "ok" ? "✓ Copied" : copied === "fail" ? "Copy failed" : "Copy for spreadsheet"}
           </button>
-          <button type="button" onClick={exportCSV} style={pill}>↓ Export CSV</button>
+          <button type="button" onClick={exportCSV} style={pill}>↓ CSV</button>
+          <button type="button" onClick={() => downloadXlsx(data)} style={pill}>↓ Excel</button>
         </div>
       </div>
 

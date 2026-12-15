@@ -96,3 +96,17 @@ test("parseAmount handles locales and refuses to guess", () => {
   assert.equal(parseAmount("1,23,45"), null);
   assert.equal(parseAmount("n/a"), null);
 });
+
+import { isPrivateAddress, signPayload } from "../src/lib/webhook";
+
+test("isPrivateAddress blocks internal ranges", () => {
+  for (const ip of ["127.0.0.1", "10.0.0.5", "192.168.1.1", "172.16.0.1", "169.254.169.254", "100.64.0.1", "::1", "fd00::1", "::ffff:10.0.0.1", "::ffff:a00:1", "::ffff:7f00:1", "::ffff:c0a8:101", "0.0.0.0"]) {
+    assert.ok(isPrivateAddress(ip), ip);
+  }
+  for (const ip of ["8.8.8.8", "::ffff:808:808", "172.32.0.1", "2606:4700:4700::1111"]) assert.ok(!isPrivateAddress(ip), ip);
+});
+
+test("signPayload is deterministic and secret-dependent", () => {
+  assert.equal(signPayload("a", "1", "{}"), signPayload("a", "1", "{}"));
+  assert.notEqual(signPayload("a", "1", "{}"), signPayload("b", "1", "{}"));
+});
